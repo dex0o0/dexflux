@@ -26,8 +26,8 @@ wallpaper data, and user-specific assets are not copied into this public repo.
   remain manual and be checked for conflicts.
 - The laptop module contains guarded ASUS-specific device and utility references.
   Those must not be treated as generic laptop defaults.
-- The repository contains historical backups and binary executables. These are
-  not suitable as generic source payloads.
+- The repository contains historical backups and prebuilt executables. They are
+  not used as DexFlux source payloads.
 
 ## Changes in the newest personal snapshot
 
@@ -37,15 +37,21 @@ The latest commit adds or updates:
   executable at `~/.local/bin/remind`, plus Rofi, jq, notify-send, and an
   optional `remind.rasi` theme.
 - New `scripts/brightness-control` and `scripts/rofi-search` files. Both are
-  ELF binaries (about 530 KB and 824 KB), not source scripts. DexFlux will not
-  redistribute these opaque binaries; equivalent functionality must be
-  implemented from auditable source or built from an identified source repo.
+  ELF binaries (about 530 KB and 824 KB), not source scripts.
 - A Wallust template and an Awww wallpaper helper update that synchronizes the
   current wallpaper into local caches before generating colors. The helper
   assumes the Awww cache layout `~/.cache/awww/0.12.1/`; a general module must
   detect the installed version/layout instead of assuming this path.
 - Updated music selection and blur toggling helpers.
 - Updated personal keybinds and monitor profile timestamps.
+
+The ELF files correspond to tools in the separate public
+[`dex0o0/hyprtools`](https://github.com/dex0o0/hyprtools) Rust workspace.
+That source repository includes `rofi-search`, `brightness-control`,
+`remind`, and `remind-daemon`, under MIT. DexFlux therefore builds them from
+a pinned source commit instead of copying opaque binaries. The build output
+goes to `~/.local/bin`; existing binaries are left untouched unless
+`--force` is explicitly selected, in which case backups are created.
 
 ## Manual keybind review flags
 
@@ -72,8 +78,8 @@ DexFlux installs only into its own
 - Waybar, Quickshell, Rofi, SwayNC, wlogout, or lock-screen configuration;
 - user scripts, images, themes, or fonts.
 
-The Rofi reminder workflow has been ported as an opt-in module. It retains the
-external reminder CLI as a user-supplied dependency and does not install the
-missing CLI or theme. New brightness/search binaries were deliberately not
-copied. See `modules/remind-rofi/README.md` and
-`docs/upstream-audit.md`.
+The Rofi reminder workflow has been ported as an opt-in module. Its command-line
+backend can be built with the optional HyprTools module. Themes are copied only
+when their destination does not already exist, and the Remind service remains
+disabled unless explicitly enabled. No personal keybinds or generated monitor
+files are copied.
