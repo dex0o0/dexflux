@@ -14,6 +14,7 @@ does not replace an existing desktop configuration.
 
 - **sleep-manager** — policy-aware Suspend/Hibernate request helper.
 - **waybar-updates** — read-only official repository update status for Waybar.
+- **remind-rofi** — optional Rofi front-end for a separately installed reminder CLI.
 
 </details>
 
@@ -66,7 +67,7 @@ Run tests with:
 bash tests/run.sh
 ~~~
 
-Each module has its own README with install and manual integration notes.
+Each module has its own README with install and manual integration notes. The reminder module expects the user's existing `~/.local/bin/remind` executable; DexFlux does not install that separate tool.
 Integrations are intentionally not applied by the installer.
 
 ## Credits
