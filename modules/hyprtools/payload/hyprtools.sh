@@ -66,6 +66,8 @@ verify_source() {
   actual="$(git -C "$SOURCE_DIR" rev-parse HEAD)"
   [[ "$actual" == "$PINNED_COMMIT" ]] ||
     die "source revision mismatch: expected $PINNED_COMMIT, got $actual"
+  [[ -z "$(git -C "$SOURCE_DIR" status --porcelain)" ]] ||
+    die "source checkout has local modifications; use a clean pinned checkout"
 }
 
 prepare_source() {
@@ -84,8 +86,12 @@ prepare_source() {
     git clone --filter=blob:none --no-checkout "$REPOSITORY" "$SOURCE_DIR"
   fi
 
-  git -C "$SOURCE_DIR" fetch --depth 1 origin "$PINNED_COMMIT"
-  git -C "$SOURCE_DIR" checkout --detach "$PINNED_COMMIT"
+  local actual
+  actual="$(git -C "$SOURCE_DIR" rev-parse HEAD 2>/dev/null || true)"
+  if [[ "$actual" != "$PINNED_COMMIT" ]]; then
+    git -C "$SOURCE_DIR" fetch --depth 1 origin "$PINNED_COMMIT"
+    git -C "$SOURCE_DIR" checkout --detach "$PINNED_COMMIT"
+  fi
   verify_source
 }
 
