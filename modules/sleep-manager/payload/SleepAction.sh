@@ -8,8 +8,8 @@
 
 set -u
 
-action="\${1:-}"
-check="\${2:-}"
+action="${1:-}"
+check="${2:-}"
 case "$action" in suspend|hibernate|sleep) ;; *) exit 2 ;; esac
 case "$check" in ""|--check) ;; *) exit 2 ;; esac
 
@@ -29,22 +29,22 @@ logind_allows() {
 
   read -r type value <<< "$response"
   [[ "$type" == s && -n "$value" ]] || return 1
-  value="\${value%\"}"
-  value="\${value#\"}"
+  value="${value%\"}"
+  value="${value#\"}"
   [[ "$value" == yes || "$value" == challenge ]]
 }
 
 has_resume_parameter() {
   local cmdline_file token found=0
   local -a parameters=()
-  cmdline_file="\${DEXFLUX_CMDLINE_FILE:-/proc/cmdline}"
+  cmdline_file="${DEXFLUX_CMDLINE_FILE:-/proc/cmdline}"
   [[ -r "$cmdline_file" ]] || return 1
 
   read -r -a parameters < "$cmdline_file" || true
-  for token in "\${parameters[@]}"; do
+  for token in "${parameters[@]}"; do
     case "$token" in
       noresume) return 1 ;;
-      resume=*) [[ -n "\${token#resume=}" ]] && found=1 ;;
+      resume=*) [[ -n "${token#resume=}" ]] && found=1 ;;
     esac
   done
   [[ "$found" == 1 ]]
