@@ -14,7 +14,8 @@ does not replace an existing desktop configuration.
 
 - **sleep-manager** — policy-aware Suspend/Hibernate request helper.
 - **waybar-updates** — read-only official repository update status for Waybar.
-- **remind-rofi** — optional Rofi front-end for a separately installed reminder CLI.
+- **remind-rofi** — optional Rofi front-end for the HyprTools reminder CLI.
+- **hyprtools** — pinned-source builder for the user's Rust desktop utilities.
 
 </details>
 
@@ -49,6 +50,26 @@ The installer does not use sudo and refuses to run as root. It does not install
 packages, update the system, install or replace graphics drivers, edit kernel
 arguments, create swap, rebuild initramfs, or change system-wide policy.
 
+## HyprTools integration
+
+The `hyprtools` module fetches a pinned commit from
+[the separate HyprTools source repository](https://github.com/dex0o0/hyprtools),
+verifies the source revision, and builds the Rofi Search, Brightness Control,
+and Remind binaries from Rust source. It does not package the opaque ELF files
+stored in the personal dotfiles repository.
+
+Install the wrapper, inspect the build plan, then explicitly build/install:
+
+~~~bash
+./install.sh install --module hyprtools
+~/.local/share/dexflux/modules/hyprtools/hyprtools.sh install --dry-run
+~/.local/share/dexflux/modules/hyprtools/hyprtools.sh install
+~~~
+
+Existing binaries and Rofi themes are preserved by default. Replacing existing
+binaries requires `--force` and creates backups. The Remind systemd user service
+is not enabled unless explicitly requested with `--enable-service`.
+
 ## Compatibility notes
 
 The inspected personal configuration uses the Hyprland Lua API, Foot, Thunar,
@@ -67,11 +88,14 @@ Run tests with:
 bash tests/run.sh
 ~~~
 
-Each module has its own README with install and manual integration notes. The reminder module expects the user's existing `~/.local/bin/remind` executable; DexFlux does not install that separate tool.
-Integrations are intentionally not applied by the installer.
+Each module has its own README with install and manual integration notes.
+The reminder UI needs the `remind` CLI built by the optional HyprTools module.
+No keybind, theme, or startup service is applied automatically.
 
 ## Credits
 
 Inspired by [HyprFlux](https://github.com/ahmad9059/HyprFlux) by ahmad9059.
-Adapted components retain upstream MIT attribution; see [NOTICE.md](NOTICE.md)
+The HyprTools builder uses the separate MIT-licensed
+[HyprTools](https://github.com/dex0o0/hyprtools) source repository at a pinned
+revision. Adapted components retain upstream attribution; see [NOTICE.md](NOTICE.md)
 and [LICENSE](LICENSE).
