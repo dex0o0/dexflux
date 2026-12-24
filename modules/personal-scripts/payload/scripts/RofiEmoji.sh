@@ -9,7 +9,7 @@ if pidof rofi > /dev/null; then
   pkill rofi
 fi
 
-sed '1,/^# # DATA # #$/d' "$0" | \
+sed '1,/^# # DATA # #$/d; /^DEXFLUX_EMOJI_DATA$/d' "$0" | \
 rofi -i -dmenu -mesg "$msg" -config $rofi_theme | \
 awk '{print $1}' | \
 head -n 1 | \
@@ -18,6 +18,7 @@ wl-copy
 
 exit
 
+: <<'DEXFLUX_EMOJI_DATA'
 # # DATA # #
 😀 grinning face face smile happy joy :D grin
 😃 grinning face with big eyes face happy joy haha :D :) smile funny
