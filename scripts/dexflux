@@ -26,8 +26,13 @@ info() { printf 'dexflux: %s\n' "$*"; }
 warn() { printf 'dexflux: warning: %s\n' "$*" >&2; }
 
 ensure_storage_paths() {
-  local home_real module_real backup_real
+  local home_real module_real backup_real candidate
   home_real="$(realpath -e -- "$HOME")" || die "could not resolve HOME"
+  for candidate in \
+    "$HOME/.local" "$HOME/.local/share" "$HOME/.local/share/dexflux" \
+    "$HOME/.local/state" "$HOME/.local/state/dexflux"; do
+    [[ ! -L "$candidate" ]] || die "refusing symlinked storage path: $candidate"
+  done
   mkdir -p -- "$MODULE_ROOT" "$BACKUP_ROOT"
   module_real="$(realpath -e -- "$MODULE_ROOT")" || die "could not resolve module directory"
   backup_real="$(realpath -e -- "$BACKUP_ROOT")" || die "could not resolve backup directory"
@@ -153,11 +158,18 @@ install_module() {
 restore_backup() {
   local backup_id="$1" force="$2" dry_run="$3"
   local backup kind name expected destination actual root_real
+  (( EUID != 0 )) || die "refusing to restore as root; run this from your desktop user"
+  ensure_storage_paths
   [[ -d "$BACKUP_ROOT" ]] || die "no DexFlux backups exist"
 
   if [[ "$backup_id" == latest ]]; then
-    backup_id="$(find "$BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | tail -n 1)"
-    [[ -n "$backup_id" ]] || die "no DexFlux backups exist"
+    local candidate
+    backup_id=""
+    for candidate in "$BACKUP_ROOT"/*; do
+      [[ -d "$candidate" && -f "$candidate/manifest.tsv" && ! -e "$candidate/.restored" ]] || continue
+      backup_id="$(basename -- "$candidate")"
+    done
+    [[ -n "$backup_id" ]] || die "no unrestored DexFlux backups exist"
   fi
 
   [[ "$backup_id" =~ ^[0-9]{8}-[0-9]{6}-[[:alnum:]]{6}$ ]] ||
