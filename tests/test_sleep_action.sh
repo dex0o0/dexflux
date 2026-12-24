@@ -36,21 +36,21 @@ export SUSPEND_DISABLED=0
 : > "$MOCK_SYSTEMCTL_LOG"
 
 printf 'quiet\n' > "$DEXFLUX_CMDLINE_FILE"
-"$SCRIPT" suspend --check
+bash "$SCRIPT" suspend --check
 [[ ! -s "$MOCK_SYSTEMCTL_LOG" ]]
 
-if "$SCRIPT" hibernate --check; then
+if bash "$SCRIPT" hibernate --check; then
   echo "hibernate unexpectedly passed without resume=" >&2
   exit 1
 fi
 
 printf 'quiet resume=UUID=test-device\n' > "$DEXFLUX_CMDLINE_FILE"
 export SUSPEND_DISABLED=1
-"$SCRIPT" sleep
+bash "$SCRIPT" sleep
 [[ "$(cat "$MOCK_SYSTEMCTL_LOG")" == "hibernate" ]]
 
 printf 'quiet resume=UUID=test-device noresume\n' > "$DEXFLUX_CMDLINE_FILE"
-if "$SCRIPT" hibernate --check; then
+if bash "$SCRIPT" hibernate --check; then
   echo "hibernate unexpectedly passed with noresume" >&2
   exit 1
 fi
