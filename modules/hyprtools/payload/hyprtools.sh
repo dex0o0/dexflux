@@ -90,8 +90,8 @@ prepare_source() {
   actual="$(git -C "$SOURCE_DIR" rev-parse HEAD 2>/dev/null || true)"
   if [[ "$actual" != "$PINNED_COMMIT" ]]; then
     git -C "$SOURCE_DIR" fetch --depth 1 origin "$PINNED_COMMIT"
-    git -C "$SOURCE_DIR" checkout --detach "$PINNED_COMMIT"
   fi
+  git -C "$SOURCE_DIR" checkout --detach "$PINNED_COMMIT"
   verify_source
 }
 
