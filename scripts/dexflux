@@ -1,0 +1,232 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+ROOT="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
+MODULE_ROOT="$HOME/.local/share/dexflux/modules"
+STATE_ROOT="$HOME/.local/state/dexflux"
+BACKUP_ROOT="$STATE_ROOT/backups"
+
+usage() {
+  cat <<'USAGE'
+DexFlux — modular additions for an existing Arch Linux + Hyprland desktop
+
+Usage:
+  ./install.sh list
+  ./install.sh check MODULE
+  ./install.sh install --module MODULE [--dry-run]
+  ./install.sh restore [BACKUP_ID|latest] [--force] [--dry-run]
+
+Modules are installed only below ~/.local/share/dexflux/modules.
+No packages, drivers, system files, or existing desktop configs are changed.
+USAGE
+}
+
+die() { printf 'dexflux: error: %s\n' "$*" >&2; exit 1; }
+info() { printf 'dexflux: %s\n' "$*"; }
+warn() { printf 'dexflux: warning: %s\n' "$*" >&2; }
+
+valid_module() {
+  [[ "$1" =~ ^[a-z0-9][a-z0-9-]*$ ]] &&
+    [[ -d "$ROOT/modules/$1/payload" ]] &&
+    [[ -f "$ROOT/modules/$1/manifest.tsv" ]]
+}
+
+check_module() {
+  local name="$1" directory file mode requirement
+  valid_module "$name" || die "unknown or incomplete module: $name"
+  directory="$ROOT/modules/$name"
+
+  while IFS='|' read -r file mode; do
+    [[ -z "$file" || "$file" == \#* ]] && continue
+    [[ "$file" != /* && "$file" != *..* && "$file" != *'|'* ]] ||
+      die "unsafe payload path in $name: $file"
+    [[ "$mode" =~ ^0?[0-7]{3}$ ]] || die "invalid mode for $file"
+    [[ -f "$directory/payload/$file" && ! -L "$directory/payload/$file" ]] ||
+      die "missing or unsafe payload file: $file"
+  done < "$directory/manifest.tsv"
+
+  if [[ -f "$directory/requires.txt" ]]; then
+    while IFS= read -r requirement; do
+      [[ -z "$requirement" || "$requirement" == \#* ]] && continue
+      if ! command -v "$requirement" >/dev/null 2>&1; then
+        warn "$name requires '$requirement' (not found)"
+        return 1
+      fi
+    done < "$directory/requires.txt"
+  fi
+  info "module $name: checks passed"
+}
+
+list_modules() {
+  local manifest name description
+  printf '%-22s %s\n' "MODULE" "DESCRIPTION"
+  for manifest in "$ROOT"/modules/*/manifest.tsv; do
+    [[ -f "$manifest" ]] || continue
+    name="$(basename -- "$(dirname -- "$manifest")")"
+    description="$(head -n 1 "$(dirname -- "$manifest")/README.md" 2>/dev/null || printf 'No description')"
+    printf '%-22s %s\n' "$name" "$description"
+  done
+}
+
+module_hash() {
+  tar -C "$MODULE_ROOT" -cf - "$1" | sha256sum | cut -d ' ' -f 1
+}
+
+install_module() {
+  local name="$1" dry_run="$2" source destination backup stage file mode hash kind
+  check_module "$name" || die "requirements are not satisfied for $name"
+  source="$ROOT/modules/$name"
+  destination="$MODULE_ROOT/$name"
+
+  if [[ "$dry_run" == 1 ]]; then
+    info "would install $name into $destination"
+    while IFS='|' read -r file mode; do
+      [[ -z "$file" || "$file" == \#* ]] && continue
+      info "would copy $file (mode $mode)"
+    done < "$source/manifest.tsv"
+    info "dry-run complete; no files changed"
+    return 0
+  fi
+
+  if (( EUID == 0 )); then
+    die "refusing to install as root; run this from your desktop user"
+  fi
+
+  mkdir -p -- "$MODULE_ROOT" "$BACKUP_ROOT"
+  [[ ! -L "$MODULE_ROOT" && ! -L "$destination" ]] ||
+    die "refusing to install through a symlink"
+
+  backup="$(mktemp -d "$BACKUP_ROOT/$(date +%Y%m%d-%H%M%S)-XXXXXX")"
+  stage="$(mktemp -d "$MODULE_ROOT/.stage.XXXXXX")"
+
+  if [[ -e "$destination" ]]; then
+    [[ -d "$destination" ]] || die "existing module path is not a directory: $destination"
+    mv -- "$destination" "$backup/previous" ||
+      die "could not move the previous module into its backup"
+    kind=replace
+  else
+    kind=create
+  fi
+
+  cp -a -- "$source/payload/." "$stage/"
+  while IFS='|' read -r file mode; do
+    [[ -z "$file" || "$file" == \#* ]] && continue
+    chmod "$mode" -- "$stage/$file"
+  done < "$source/manifest.tsv"
+
+  if ! mv -- "$stage" "$destination"; then
+    [[ -e "$backup/previous" ]] && mv -- "$backup/previous" "$destination"
+    die "could not activate the new module; previous files were restored"
+  fi
+
+  hash="$(module_hash "$name")" || {
+    rm -rf -- "$destination"
+    [[ -e "$backup/previous" ]] && mv -- "$backup/previous" "$destination"
+    die "could not verify installed module"
+  }
+
+  printf '%s|%s|%s\n' "$kind" "$name" "$hash" > "$backup/manifest.tsv"
+  info "installed $name"
+  info "backup: $backup"
+}
+
+restore_backup() {
+  local backup_id="$1" force="$2" dry_run="$3"
+  local backup kind name expected destination actual root_real
+  [[ -d "$BACKUP_ROOT" ]] || die "no DexFlux backups exist"
+
+  if [[ "$backup_id" == latest ]]; then
+    backup_id="$(find "$BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | tail -n 1)"
+    [[ -n "$backup_id" ]] || die "no DexFlux backups exist"
+  fi
+
+  [[ "$backup_id" =~ ^[0-9]{8}-[0-9]{6}-[[:alnum:]]{6}$ ]] ||
+    die "invalid backup id"
+  backup="$BACKUP_ROOT/$backup_id"
+  root_real="$(realpath -e -- "$BACKUP_ROOT")"
+  backup="$(realpath -e -- "$backup")" || die "backup not found"
+  case "$backup" in "$root_real"/*) ;; *) die "backup path escapes the backup directory" ;; esac
+  [[ -f "$backup/manifest.tsv" && ! -e "$backup/.restored" ]] ||
+    die "backup is missing or has already been restored"
+
+  IFS='|' read -r kind name expected < "$backup/manifest.tsv"
+  [[ "$name" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "invalid module name in backup"
+  destination="$MODULE_ROOT/$name"
+  [[ ! -L "$destination" ]] || die "refusing to restore through a symlink"
+
+  if [[ -d "$destination" ]]; then
+    actual="$(module_hash "$name")"
+    if [[ "$actual" != "$expected" && "$force" != 1 ]]; then
+      die "installed module has changed since backup; inspect it or use --force"
+    fi
+  fi
+
+  if [[ "$dry_run" == 1 ]]; then
+    info "would restore $name ($kind) from $backup_id"
+    return 0
+  fi
+
+  case "$kind" in
+    replace)
+      [[ -d "$backup/previous" ]] || die "previous module backup is missing"
+      rm -rf -- "$destination"
+      mkdir -p -- "$MODULE_ROOT"
+      mv -- "$backup/previous" "$destination"
+      ;;
+    create)
+      rm -rf -- "$destination"
+      ;;
+    *)
+      die "unknown backup action: $kind"
+      ;;
+  esac
+
+  : > "$backup/.restored"
+  info "restored $name from $backup_id"
+}
+
+action="help"
+if [[ "$#" -gt 0 ]]; then action="$1"; shift; fi
+
+case "$action" in
+  help|-h|--help) usage ;;
+  list) list_modules ;;
+  check)
+    [[ "$#" -eq 1 ]] || die "usage: ./install.sh check MODULE"
+    check_module "$1"
+    ;;
+  install)
+    module=""
+    dry_run=0
+    while [[ "$#" -gt 0 ]]; do
+      case "$1" in
+        --module)
+          [[ "$#" -ge 2 ]] || die "--module needs a name"
+          [[ -z "$module" ]] || die "install one module per invocation"
+          module="$2"
+          shift 2
+          ;;
+        --dry-run) dry_run=1; shift ;;
+        *) die "unknown install option: $1" ;;
+      esac
+    done
+    [[ -n "$module" ]] || die "select a module with --module"
+    install_module "$module" "$dry_run"
+    ;;
+  restore)
+    backup_id=latest
+    force=0
+    dry_run=0
+    while [[ "$#" -gt 0 ]]; do
+      case "$1" in
+        --force) force=1; shift ;;
+        --dry-run) dry_run=1; shift ;;
+        latest) backup_id=latest; shift ;;
+        -*) die "unknown restore option: $1" ;;
+        *) backup_id="$1"; shift ;;
+      esac
+    done
+    restore_backup "$backup_id" "$force" "$dry_run"
+    ;;
+  *) usage >&2; die "unknown command: $action" ;;
+esac
