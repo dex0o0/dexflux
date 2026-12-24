@@ -241,13 +241,17 @@ restore_backup() {
   [[ -d "$BACKUP_ROOT" && ! -L "$BACKUP_ROOT" ]] || die "no DexFlux backups exist"
 
   if [[ "$backup_id" == latest ]]; then
-    local candidate
+    local candidate candidate_mtime latest_mtime=""
     backup_id=""
     for candidate in "$BACKUP_ROOT"/*; do
       [[ -d "$candidate" && ! -L "$candidate" &&
         -f "$candidate/manifest.tsv" && ! -L "$candidate/manifest.tsv" &&
-        ! -e "$candidate/.restored" ]] || continue
-      backup_id="$(basename -- "$candidate")"
+        ! -e "$candidate/.restored" && ! -L "$candidate/.restored" ]] || continue
+      candidate_mtime="$(stat -c '%y' -- "$candidate")" || continue
+      if [[ -z "$latest_mtime" || "$candidate_mtime" > "$latest_mtime" ]]; then
+        latest_mtime="$candidate_mtime"
+        backup_id="$(basename -- "$candidate")"
+      fi
     done
     [[ -n "$backup_id" ]] || die "no unrestored DexFlux backups exist"
   fi
@@ -262,7 +266,8 @@ restore_backup() {
   backup="$(realpath -e -- "$backup")" || die "backup not found"
   case "$backup" in "$root_real"/*) ;; *) die "backup path escapes the backup directory" ;; esac
   [[ -f "$backup/manifest.tsv" && ! -L "$backup/manifest.tsv" &&
-    ! -e "$backup/.restored" ]] || die "backup is missing or has already been restored"
+    ! -e "$backup/.restored" && ! -L "$backup/.restored" ]] ||
+    die "backup is missing or has already been restored"
 
   mapfile -t manifest_lines < "$backup/manifest.tsv"
   (( ${#manifest_lines[@]} == 1 )) || die "invalid backup metadata"
@@ -294,6 +299,8 @@ restore_backup() {
   displaced="$backup/.current"
   [[ ! -e "$displaced" && ! -L "$displaced" ]] ||
     die "backup contains an incomplete restore transaction"
+  [[ ! -e "$backup/.restored.tmp" && ! -L "$backup/.restored.tmp" ]] ||
+    die "backup contains incomplete restore metadata"
 
   if [[ -d "$destination" ]]; then
     actual="$(module_hash "$name")"

@@ -7,13 +7,13 @@ if (( EUID == 0 )); then
   exit 0
 fi
 
-TEMP="$(mktemp -d)"
 FIXTURE="$ROOT/modules/installer-test-fixture"
-trap 'rm -rf -- "$TEMP" "$FIXTURE"' EXIT
 [[ ! -e "$FIXTURE" && ! -L "$FIXTURE" ]] || {
   echo "test fixture already exists: $FIXTURE" >&2
   exit 1
 }
+TEMP="$(mktemp -d)"
+trap 'rm -rf -- "$TEMP" "$FIXTURE"' EXIT
 
 export HOME="$TEMP/home"
 mkdir -p "$HOME" "$TEMP/bin"
@@ -101,7 +101,7 @@ bash "$ROOT/install.sh" restore latest
 printf 'another original\n' > "$TARGET"
 bash "$ROOT/install.sh" install --module sleep-manager
 BACKUP_ROOT="$HOME/.local/state/dexflux/backups"
-LATEST_BACKUP="$(printf '%s\n' "$BACKUP_ROOT"/* | sort | tail -n 1)"
+LATEST_BACKUP="$(find "$BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' | sort -n | tail -n 1 | cut -d ' ' -f2-)"
 BACKUP_ID="$(basename -- "$LATEST_BACKUP")"
 mv "$LATEST_BACKUP/previous" "$LATEST_BACKUP/previous.saved"
 ln -s "$TEMP/external" "$LATEST_BACKUP/previous"
