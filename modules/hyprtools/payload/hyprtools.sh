@@ -23,7 +23,9 @@ refuse_symlink_paths() {
   for candidate in \
     "$HOME/.local" "$HOME/.local/bin" "$HOME/.local/state" \
     "$HOME/.local/state/dexflux" "$HOME/.cache" "$HOME/.config" \
-    "$BIN_DIR" "$CACHE_HOME" "$BACKUP_ROOT" "$ROFI_DIR" "$SERVICE_DIR"; do
+    "${XDG_CACHE_HOME:-$HOME/.cache}" "${XDG_CONFIG_HOME:-$HOME/.config}" \
+    "${XDG_STATE_HOME:-$HOME/.local/state}" "$BIN_DIR" "$CACHE_HOME" \
+    "$SOURCE_DIR" "$BUILD_DIR" "$BACKUP_ROOT" "$ROFI_DIR" "$SERVICE_DIR"; do
     [[ ! -L "$candidate" ]] || die "refusing symlinked path: $candidate"
   done
 }
@@ -139,10 +141,8 @@ install_binaries() {
 
 install_themes() {
   local theme source destination
-  mkdir -p -- "$ROFI_DIR"
-  [[ ! -L "$ROFI_DIR" ]] || die "refusing symlinked Rofi config directory"
-
   refuse_symlink_paths
+  mkdir -p -- "$ROFI_DIR"
   for theme in "${THEMES[@]}"; do
     if [[ "$theme" == "remind.rasi" ]]; then
       source="$SOURCE_DIR/crates/remind/assets/remind.rasi"
