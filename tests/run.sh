@@ -14,5 +14,6 @@ bash tests/test_sleep_action.sh
 bash tests/test_installer.sh
 bash tests/test_remind_rofi.sh
 bash tests/test_hyprtools.sh
+bash tests/test_wallpaper_sync.sh
 
 echo "all DexFlux tests passed"

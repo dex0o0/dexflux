@@ -1,0 +1,6 @@
+awww
+hyprctl
+jq
+strings
+rg
+realpath

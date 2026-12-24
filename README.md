@@ -9,15 +9,14 @@ does not replace an existing desktop configuration.
 
 ## Current status
 
-<details>
-<summary>Implemented modules</summary>
+Implemented opt-in modules:
 
 - **sleep-manager** — policy-aware Suspend/Hibernate request helper.
 - **waybar-updates** — read-only official repository update status for Waybar.
 - **remind-rofi** — optional Rofi front-end for the HyprTools reminder CLI.
 - **hyprtools** — pinned-source builder for the user's Rust desktop utilities.
-
-</details>
+- **wallpaper-sync** — version-independent Awww cache discovery and a stable
+  wallpaper path for optional Wallust or personal integrations.
 
 The project is in early development. New modules are added independently and
 remain opt-in.
@@ -70,12 +69,27 @@ Existing binaries and Rofi themes are preserved by default. Replacing existing
 binaries requires `--force` and creates backups. The Remind systemd user service
 is not enabled unless explicitly requested with `--enable-service`.
 
+## Wallpaper integration
+
+The `wallpaper-sync` module reads the currently focused monitor's Awww cache,
+detects the cache version from the directory layout, and publishes a stable
+symlink under `~/.local/state/dexflux/wallpaper/current`. Wallust refresh is
+available only through the explicit `--wallust` option. It does not change the
+wallpaper, modify startup behavior, or rewrite Rofi/Hyprland configuration.
+
+~~~bash
+./install.sh install --module wallpaper-sync
+~/.local/share/dexflux/modules/wallpaper-sync/wallpaper-sync.sh --dry-run
+~/.local/share/dexflux/modules/wallpaper-sync/wallpaper-sync.sh --wallust
+~~~
+
 ## Compatibility notes
 
 The inspected personal configuration uses the Hyprland Lua API, Foot, Thunar,
-Neovim, Quickshell, and nwg-displays-managed monitor/workspace files. DexFlux
-keeps these existing choices and workflows intact. It does not ship private
-profile images, backup copies, generated wallpapers, or personal keybinds.
+Neovim, Quickshell, Awww, and nwg-displays-managed monitor/workspace files.
+DexFlux keeps these existing choices and workflows intact. It does not ship
+private profile images, backup copies, generated wallpapers, or personal
+keybinds.
 
 See [the personal configuration audit](docs/my-hyprflux-audit.md) and
 [the HyprFlux v2.0.0 audit](docs/upstream-audit.md).
