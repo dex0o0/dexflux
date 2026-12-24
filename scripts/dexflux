@@ -25,6 +25,18 @@ die() { printf 'dexflux: error: %s\n' "$*" >&2; exit 1; }
 info() { printf 'dexflux: %s\n' "$*"; }
 warn() { printf 'dexflux: warning: %s\n' "$*" >&2; }
 
+ensure_storage_paths() {
+  local home_real module_real backup_real
+  home_real="$(realpath -e -- "$HOME")" || die "could not resolve HOME"
+  mkdir -p -- "$MODULE_ROOT" "$BACKUP_ROOT"
+  module_real="$(realpath -e -- "$MODULE_ROOT")" || die "could not resolve module directory"
+  backup_real="$(realpath -e -- "$BACKUP_ROOT")" || die "could not resolve backup directory"
+  [[ "$module_real" == "$home_real/.local/share/dexflux/modules" ]] ||
+    die "module directory resolves outside the expected user-local path"
+  [[ "$backup_real" == "$home_real/.local/state/dexflux/backups" ]] ||
+    die "backup directory resolves outside the expected user-local path"
+}
+
 valid_module() {
   [[ "$1" =~ ^[a-z0-9][a-z0-9-]*$ ]] &&
     [[ -d "$ROOT/modules/$1/payload" ]] &&
@@ -92,7 +104,7 @@ install_module() {
     die "refusing to install as root; run this from your desktop user"
   fi
 
-  mkdir -p -- "$MODULE_ROOT" "$BACKUP_ROOT"
+  ensure_storage_paths
   [[ ! -L "$MODULE_ROOT" && ! -L "$destination" ]] ||
     die "refusing to install through a symlink"
 
