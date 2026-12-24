@@ -1,0 +1,6 @@
+Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+
+Legal code: https://creativecommons.org/licenses/by-sa/4.0/legalcode
+
+Source attribution for UserScripts/WallpaperAutoChange.sh:
+https://wiki.archlinux.org/title/Hyprland#Using_a_script_to_change_wallpaper_every_X_minutes
