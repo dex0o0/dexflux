@@ -19,25 +19,25 @@ chmod +x "$TEMP/bin/"*
 
 TARGET="$HOME/.local/share/dexflux/modules/sleep-manager/SleepAction.sh"
 
-"$ROOT/install.sh" install --module sleep-manager --dry-run
+bash "$ROOT/install.sh" install --module sleep-manager --dry-run
 [[ ! -e "$TARGET" ]]
 
-"$ROOT/install.sh" install --module sleep-manager
+bash "$ROOT/install.sh" install --module sleep-manager
 [[ -x "$TARGET" ]]
 
 printf 'modified after install\n' > "$TARGET"
-if "$ROOT/install.sh" restore latest; then
+if bash "$ROOT/install.sh" restore latest; then
   echo "restore unexpectedly overwrote a modified module" >&2
   exit 1
 fi
-"$ROOT/install.sh" restore latest --force
+bash "$ROOT/install.sh" restore latest --force
 [[ ! -e "$TARGET" ]]
 
 mkdir -p "$(dirname -- "$TARGET")"
 printf 'user-owned original\n' > "$TARGET"
-"$ROOT/install.sh" install --module sleep-manager
+bash "$ROOT/install.sh" install --module sleep-manager
 [[ -x "$TARGET" ]]
-"$ROOT/install.sh" restore latest
+bash "$ROOT/install.sh" restore latest
 [[ "$(cat "$TARGET")" == "user-owned original" ]]
 
 echo "installer integration tests passed"
