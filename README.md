@@ -50,6 +50,18 @@ The installer does not use sudo and refuses to run as root. It does not install
 packages, update the system, install or replace graphics drivers, edit kernel
 arguments, create swap, rebuild initramfs, or change system-wide policy.
 
+### Installer safety
+
+The module manifest is an explicit allowlist: only listed regular files are
+staged and installed. Manifest paths must be relative, unique, and free of
+symlinked parent directories. Permission modes are restricted to ordinary
+read/write/execute bits; setuid, setgid, and sticky bits are rejected.
+
+Backup metadata is validated before restore. Restore refuses symlinked backup
+directories and symlinked `previous` payloads, checks whether the installed
+module changed, and stages the current installation so a failed replacement
+can be rolled back.
+
 ## HyprTools integration
 
 The `hyprtools` module fetches a pinned commit from
@@ -84,7 +96,7 @@ See [the personal configuration audit](docs/my-hyprflux-audit.md) and
 
 Run tests with:
 
-~~~bash
+~~~
 bash tests/run.sh
 ~~~
 
