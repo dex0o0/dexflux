@@ -23,7 +23,8 @@ DexFlux is an enhancement layer, not a distribution installer or a replacement f
 ## Current repository status
 
 - [x] **Core hardening — first milestone merged.** PR [#3](https://github.com/dex0o0/dexflux/pull/3) hardened manifest validation, made the manifest an explicit install allowlist, rejected unsafe paths and modes, validated backup metadata, and improved restore rollback behavior.
-- [ ] **Wallpaper Sync — awaiting review.** PR [#2](https://github.com/dex0o0/dexflux/pull/2) proposes a stable wallpaper path based on Awww's cache. Before merging, validate its cache discovery against real Awww cache samples and multiple monitors.
+- [x] **Wallpaper Sync — merged.** PR [#2](https://github.com/dex0o0/dexflux/pull/2) added version-independent Awww cache discovery and a stable wallpaper path. Real-cache and multi-monitor validation remains a follow-up.
+- [x] Import the current personal script collection as an opt-in module without changing live keybinds or dotfiles. PR for this migration is under review.
 - [ ] Complete the remaining Core Foundation items below; the first hardening PR does not mean the whole phase is finished.
 
 ---
@@ -72,7 +73,8 @@ DexFlux is an enhancement layer, not a distribution installer or a replacement f
 
 ### Wallpaper Provider
 
-- [ ] Review PR [#2](https://github.com/dex0o0/dexflux/pull/2) and validate Awww cache discovery with real cache files.
+- [x] Review and merge PR [#2](https://github.com/dex0o0/dexflux/pull/2).
+- [ ] Validate Awww cache discovery with real cache files and more than one monitor.
 - [ ] Support multiple monitors without assuming a single global wallpaper.
 - [ ] Define a stable command/API for listing monitors, reading the current wallpaper, and retrieving its palette.
 - [ ] Add robust handling for missing cache entries, deleted images, disconnected monitors, and unsupported Awww versions.
@@ -175,6 +177,7 @@ Tasks:
 
 ## Phase 6 — Integration, Documentation & Stable Release
 
+- [x] Port the active personal script collection into an opt-in module; keep backup files, ELF binaries, live keybinds, and private configuration out of the migration.
 - [ ] Add optional Rofi front-ends for interactive tasks; keep the CLI usable without Rofi.
 - [ ] Add Waybar modules only where they provide useful at-a-glance state.
 - [ ] Expose documented Quickshell integration points where appropriate.

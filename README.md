@@ -17,6 +17,9 @@ Implemented opt-in modules:
 - **hyprtools** — pinned-source builder for the user's Rust desktop utilities.
 - **wallpaper-sync** — version-independent Awww cache discovery and a stable
   wallpaper path for optional Wallust or personal integrations.
+- **personal-scripts** — a compatibility collection of 76 active scripts from
+  the personal HyprFlux setup, with high-risk/platform-specific helpers kept
+  non-executable for manual review.
 
 The project is in early development. New modules are added independently and
 remain opt-in.
@@ -95,13 +98,42 @@ wallpaper, modify startup behavior, or rewrite Rofi/Hyprland configuration.
 ~/.local/share/dexflux/modules/wallpaper-sync/wallpaper-sync.sh --wallust
 ~~~
 
+## Personal script collection
+
+The `personal-scripts` module ports the active script files from the private
+`my_hyprflux` configuration into DexFlux's own module namespace.
+
+~~~bash
+./install.sh check personal-scripts
+./install.sh install --module personal-scripts --dry-run
+./install.sh install --module personal-scripts
+~~~
+
+Files are installed under
+`~/.local/share/dexflux/modules/personal-scripts/`, preserving the original
+`scripts/`, `UserScripts/`, and Hyprlock helper folders where practical.
+This is an independent copy: it does not move or delete the originals, change
+existing keybinds, create startup entries, or rewrite any desktop configuration.
+
+A small set of scripts that update the OS or another dotfiles project, assume a
+specific disk device, target NixOS, or duplicate an existing DexFlux module are
+stored under `manual-only/` with mode `0644`. They are retained for reference
+but are not ordinary executable tools. Optional dependencies are documented
+in the module README and are not installed automatically.
+
+Some imported files have their own upstream license terms. JaKooLit-derived
+files remain GPL-3.0, and the ArchWiki wallpaper-rotation example retains its
+CC BY-SA 4.0 attribution. These terms are documented in the module notices;
+the repository's MIT license does not override them.
+
 ## Compatibility notes
 
 The inspected personal configuration uses the Hyprland Lua API, Foot, Thunar,
 Neovim, Quickshell, Awww, and nwg-displays-managed monitor/workspace files.
 DexFlux keeps these existing choices and workflows intact. It does not ship
 private profile images, backup copies, generated wallpapers, or personal
-keybinds.
+keybinds. The personal script collection is installed only in DexFlux's own
+module directory and does not replace the original scripts.
 
 See [the personal configuration audit](docs/my-hyprflux-audit.md) and
 [the HyprFlux v2.0.0 audit](docs/upstream-audit.md).
@@ -128,5 +160,5 @@ No keybind, theme, or startup service is applied automatically.
 Inspired by [HyprFlux](https://github.com/ahmad9059/HyprFlux) by ahmad9059.
 The HyprTools builder uses the separate MIT-licensed
 [HyprTools](https://github.com/dex0o0/hyprtools) source repository at a pinned
-revision. Adapted components retain upstream attribution; see [NOTICE.md](NOTICE.md)
-and [LICENSE](LICENSE).
+revision. Adapted components retain upstream attribution; see [NOTICE.md](NOTICE.md),
+the module-specific license notices, and [LICENSE](LICENSE).
