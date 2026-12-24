@@ -1,48 +1,101 @@
 # DexFlux
 
-A modular, hardware-conscious enhancement layer for existing Arch Linux + Hyprland installations.
+A modular, hardware-conscious enhancement layer for an existing Arch Linux +
+Hyprland desktop.
 
-DexFlux takes inspiration from useful HyprFlux desktop workflows, but it is **not** a distribution installer and does not replace an existing desktop configuration.
+DexFlux takes useful ideas from HyprFlux v2.0.0 and the personal
+`my_hyprflux` configuration, but it is **not** a distribution installer and
+does not replace an existing desktop configuration.
+
+## Current status
+
+<details>
+<summary>Implemented modules</summary>
+
+- **sleep-manager** — policy-aware Suspend/Hibernate request helper.
+- **waybar-updates** — read-only official repository update status for Waybar.
+- **remind-rofi** — optional Rofi front-end for the HyprTools reminder CLI.
+- **hyprtools** — pinned-source builder for the user's Rust desktop utilities.
+
+</details>
+
+The project is in early development. New modules are added independently and
+remain opt-in.
 
 ## Design principles
 
-- Additive by default: never overwrite existing Hyprland, Waybar, Rofi, SwayNC, or wlogout configuration without explicit opt-in.
-- Module-based: install only the features selected by the user.
-- Reversible: back up files before managed changes and provide a restore path.
-- Hardware-aware: detect capabilities; never assume GPU, monitor, swap, or resume configuration.
-- Auditable: dry-run support, explicit package lists, readable shell code, and tests.
-- Arch Linux first; no system update or driver replacement as an installer side effect.
+- **Additive:** never rewrite existing Hyprland, Waybar, Rofi, SwayNC, wlogout,
+  startup, monitor, or workspace configuration automatically.
+- **Modular:** install one selected feature at a time.
+- **Reversible:** keep a backup before replacing a previously installed DexFlux
+  module and refuse to overwrite post-install user edits during restore unless
+  `--force` is explicitly provided.
+- **Hardware-conscious:** never assume GPU, monitor, swap, resume, or power
+  capabilities.
+- **Auditable:** provide checks, dry-run mode, tests, and readable scripts.
+- **User-local:** install module files only under
+  `~/.local/share/dexflux/modules/`.
 
-## Status
+## Installer
 
-Early development. The first implementation milestone is a safe installer foundation and a standalone, policy-aware sleep-action helper. Existing desktop integration snippets will be documented separately and will not be applied automatically.
+~~~bash
+./install.sh list
+./install.sh check sleep-manager
+./install.sh install --module sleep-manager --dry-run
+./install.sh install --module sleep-manager
+./install.sh restore latest --dry-run
+~~~
 
-## Planned modules
+The installer does not use sudo and refuses to run as root. It does not install
+packages, update the system, install or replace graphics drivers, edit kernel
+arguments, create swap, rebuild initramfs, or change system-wide policy.
 
-- Sleep manager and wlogout integration
-- Quick Settings
-- Waybar helpers and status modules
-- Wallpaper tooling
-- Qt / GTK appearance helpers
-- Optional desktop presets (never installed by default)
+## HyprTools integration
 
-## Safety boundary
+The `hyprtools` module fetches a pinned commit from
+[the separate HyprTools source repository](https://github.com/dex0o0/hyprtools),
+verifies the source revision, and builds the Rofi Search, Brightness Control,
+and Remind binaries from Rust source. It does not package the opaque ELF files
+stored in the personal dotfiles repository.
 
-DexFlux does not install or replace NVIDIA drivers, edit kernel command lines, rebuild initramfs images, create swap, change logind policy, rewrite monitor profiles, or replace the user's main Hyprland configuration.
+Install the wrapper, inspect the build plan, then explicitly build/install:
+
+~~~bash
+./install.sh install --module hyprtools
+~/.local/share/dexflux/modules/hyprtools/hyprtools.sh install --dry-run
+~/.local/share/dexflux/modules/hyprtools/hyprtools.sh install
+~~~
+
+Existing binaries and Rofi themes are preserved by default. Replacing existing
+binaries requires `--force` and creates backups. The Remind systemd user service
+is not enabled unless explicitly requested with `--enable-service`.
+
+## Compatibility notes
+
+The inspected personal configuration uses the Hyprland Lua API, Foot, Thunar,
+Neovim, Quickshell, and nwg-displays-managed monitor/workspace files. DexFlux
+keeps these existing choices and workflows intact. It does not ship private
+profile images, backup copies, generated wallpapers, or personal keybinds.
+
+See [the personal configuration audit](docs/my-hyprflux-audit.md) and
+[the HyprFlux v2.0.0 audit](docs/upstream-audit.md).
 
 ## Development
 
-Run the test suite with:
+Run tests with:
 
-```bash
+~~~bash
 bash tests/run.sh
-```
+~~~
 
-The installer is not yet a general-purpose dotfiles replacement tool. Review each module's documentation before installing it.
+Each module has its own README with install and manual integration notes.
+The reminder UI needs the `remind` CLI built by the optional HyprTools module.
+No keybind, theme, or startup service is applied automatically.
 
 ## Credits
 
-Inspired by the HyprFlux project by [ahmad9059](https://github.com/ahmad9059/HyprFlux). Adapted components retain their upstream MIT attribution and license notices.
-
-- HyprFlux: https://github.com/ahmad9059/HyprFlux
-- HyprFlux v2.0.0: https://github.com/ahmad9059/HyprFlux/releases/tag/v2.0.0
+Inspired by [HyprFlux](https://github.com/ahmad9059/HyprFlux) by ahmad9059.
+The HyprTools builder uses the separate MIT-licensed
+[HyprTools](https://github.com/dex0o0/hyprtools) source repository at a pinned
+revision. Adapted components retain upstream attribution; see [NOTICE.md](NOTICE.md)
+and [LICENSE](LICENSE).
