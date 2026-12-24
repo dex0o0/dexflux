@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
+cd "$ROOT"
+
+bash -n install.sh scripts/dexflux
+while IFS= read -r -d '' script; do
+  bash -n "$script"
+done < <(find . -type f -name '*.sh' -not -path './.git/*' -print0)
+
+python3 -m unittest discover -s tests -p 'test_*.py' -v
+bash tests/test_sleep_action.sh
+bash tests/test_installer.sh
+
+echo "all DexFlux tests passed"
