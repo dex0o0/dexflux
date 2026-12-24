@@ -1,33 +1,79 @@
 # Personal configuration audit
 
-The private `my_hyprflux` repository was inspected as a source of compatibility
-and workflow context. Its user configuration is not copied wholesale into this
-public repository.
+This audit was refreshed against the latest `master` snapshot of the private
+`dex0o0/my_hyprflux` repository:
 
-## Relevant observations
+- Previous inspected commit: `f65e1c3c60888181e0b3595a881c53116640d0f0`
+- Latest inspected commit: `8090be4360433b354a6aa4746bb311fdc4d77c8b`
+- The newer snapshot is one commit ahead and changes 16 paths.
 
-- The active entrypoint uses Hyprland's Lua configuration API and imports
-  separate modules for settings, environment, decorations, animations,
-  keybinds, laptop behavior, window rules, startup, monitors, and workspaces.
-- The app defaults in the inspected snapshot are Foot, Thunar, and Neovim.
-- Quickshell is part of the desktop workflow. The startup module also references
-  Waybar, SwayNC, Hypridle, NetworkManager's applet, clipboard history, and
-  wallpaper tooling.
-- Monitor profiles are generated/managed separately with nwg-displays. DexFlux
-  must not replace generated monitor/workspace files.
-- Personal keybinds launch user scripts and applications. New shortcuts must be
-  opt-in and checked for conflicts rather than copied into the live config.
-- The laptop config contains guarded ASUS-specific device and utility references;
-  those must not be treated as generic laptop defaults.
-- The repository contains backups, profile images, generated wallpaper data, and
-  third-party assets. These are not installer payloads.
+The private repository is used only to learn compatibility and workflow
+requirements. Its complete config, profile images, backup folders, generated
+wallpaper data, and user-specific assets are not copied into this public repo.
 
-## Compatibility policy
+## Stable compatibility facts
 
-DexFlux modules must not rewrite the existing Hyprland Lua entrypoint, startup
-apps, keybinds, monitor/workspace files, Waybar layout, or lock-screen assets.
-The installer writes only into its own `~/.local/share/dexflux/modules/`
-namespace and records reversible backups there when updating a module.
+- The active Hyprland entrypoint uses the Lua API (Hyprland 0.55+).
+- The current defaults in the inspected snapshot are Foot, Thunar, and Neovim.
+- Quickshell is part of the user's workflow, including an overview and an audio
+  spectrum IPC action.
+- Startup also references Waybar, SwayNC, Hypridle, NetworkManager's applet,
+  clipboard history, and Awww wallpaper tooling.
+- Monitor/workspace files are generated and managed separately with
+  nwg-displays. The newest snapshot records eDP-1 and HDMI-A-1 at 1920×1080,
+  positioned side by side. DexFlux must never overwrite these generated files.
+- Personal keybinds launch user scripts and applications, so new bindings must
+  remain manual and be checked for conflicts.
+- The laptop module contains guarded ASUS-specific device and utility references.
+  Those must not be treated as generic laptop defaults.
+- The repository contains historical backups and binary executables. These are
+  not suitable as generic source payloads.
 
-The personal repo is used to discover integration points and preserve current
-behavior, not to publish private assets or machine-specific settings.
+## Changes in the newest personal snapshot
+
+The latest commit adds or updates:
+
+- A Rofi reminder menu at `scripts/remind-rofi.sh`, which expects a separate
+  executable at `~/.local/bin/remind`, plus Rofi, jq, notify-send, and an
+  optional `remind.rasi` theme.
+- New `scripts/brightness-control` and `scripts/rofi-search` files. Both are
+  ELF binaries (about 530 KB and 824 KB), not source scripts. DexFlux will not
+  redistribute these opaque binaries; equivalent functionality must be
+  implemented from auditable source or built from an identified source repo.
+- A Wallust template and an Awww wallpaper helper update that synchronizes the
+  current wallpaper into local caches before generating colors. The helper
+  assumes the Awww cache layout `~/.cache/awww/0.12.1/`; a general module must
+  detect the installed version/layout instead of assuming this path.
+- Updated music selection and blur toggling helpers.
+- Updated personal keybinds and monitor profile timestamps.
+
+## Manual keybind review flags
+
+The newest `UserConfigs/user-keybinds.lua` appears to contain two collisions
+that should be reviewed before new bindings are copied:
+
+1. `SUPER + R` is bound to Foliate earlier in the file and to the Remind menu
+   near the end.
+2. `SUPER + SHIFT + B` now launches the binary `brightness-control`, while
+   its description still says `Sync blog`. The older binding to
+   `UserScripts/SyncBlog.sh` is no longer present in the inspected version.
+
+These are observations from the repository, not changes made by DexFlux. No
+personal keybinds have been modified.
+
+## DexFlux integration policy
+
+DexFlux installs only into its own
+`~/.local/share/dexflux/modules/<module>/` namespace. It must not edit:
+
+- `hyprland.lua` or its required Lua modules;
+- startup apps, existing keybinds, window rules, or environment variables;
+- generated monitor and workspace profiles;
+- Waybar, Quickshell, Rofi, SwayNC, wlogout, or lock-screen configuration;
+- user scripts, images, themes, or fonts.
+
+The Rofi reminder workflow has been ported as an opt-in module. It retains the
+external reminder CLI as a user-supplied dependency and does not install the
+missing CLI or theme. New brightness/search binaries were deliberately not
+copied. See `modules/remind-rofi/README.md` and
+`docs/upstream-audit.md`.
