@@ -96,26 +96,34 @@ install_module() {
   [[ ! -L "$MODULE_ROOT" && ! -L "$destination" ]] ||
     die "refusing to install through a symlink"
 
-  backup="$(mktemp -d "$BACKUP_ROOT/$(date +%Y%m%d-%H%M%S)-XXXXXX")"
   stage="$(mktemp -d "$MODULE_ROOT/.stage.XXXXXX")"
+  if ! cp -a -- "$source/payload/." "$stage/"; then
+    rm -rf -- "$stage"
+    die "could not prepare module payload"
+  fi
+  while IFS='|' read -r file mode; do
+    [[ -z "$file" || "$file" == \#* ]] && continue
+    chmod "$mode" -- "$stage/$file" || {
+      rm -rf -- "$stage"
+      die "could not set permissions on $file"
+    }
+  done < "$source/manifest.tsv"
 
+  backup="$(mktemp -d "$BACKUP_ROOT/$(date +%Y%m%d-%H%M%S)-XXXXXX")"
   if [[ -e "$destination" ]]; then
     [[ -d "$destination" ]] || die "existing module path is not a directory: $destination"
-    mv -- "$destination" "$backup/previous" ||
+    mv -- "$destination" "$backup/previous" || {
+      rm -rf -- "$stage" "$backup"
       die "could not move the previous module into its backup"
+    }
     kind=replace
   else
     kind=create
   fi
 
-  cp -a -- "$source/payload/." "$stage/"
-  while IFS='|' read -r file mode; do
-    [[ -z "$file" || "$file" == \#* ]] && continue
-    chmod "$mode" -- "$stage/$file"
-  done < "$source/manifest.tsv"
-
   if ! mv -- "$stage" "$destination"; then
     [[ -e "$backup/previous" ]] && mv -- "$backup/previous" "$destination"
+    rm -rf -- "$stage" "$backup"
     die "could not activate the new module; previous files were restored"
   fi
 
@@ -153,6 +161,8 @@ restore_backup() {
   [[ "$name" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "invalid module name in backup"
   destination="$MODULE_ROOT/$name"
   [[ ! -L "$destination" ]] || die "refusing to restore through a symlink"
+  [[ ! -e "$destination" || -d "$destination" ]] ||
+    die "restore destination exists but is not a directory"
 
   if [[ -d "$destination" ]]; then
     actual="$(module_hash "$name")"
