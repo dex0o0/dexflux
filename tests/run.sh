@@ -12,5 +12,6 @@ done < <(find . -type f -name '*.sh' -not -path './.git/*' -print0)
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 bash tests/test_sleep_action.sh
 bash tests/test_installer.sh
+bash tests/test_remind_rofi.sh
 
 echo "all DexFlux tests passed"
