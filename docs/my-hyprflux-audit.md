@@ -41,13 +41,13 @@ The latest commit adds or updates:
 - A Wallust template and an Awww wallpaper helper update that synchronizes the
   current wallpaper into local caches before generating colors. The helper
   assumes the Awww cache layout `~/.cache/awww/0.12.1/`; a general module must
-  detect the installed version/layout instead of assuming this path.
+  detect the installed version/layout instead of assuming that path.
 - Updated music selection and blur toggling helpers.
 - Updated personal keybinds and monitor profile timestamps.
 
 The ELF files correspond to tools in the separate public
 [`dex0o0/hyprtools`](https://github.com/dex0o0/hyprtools) Rust workspace.
-That source repository includes `rofi-search`, `brightness-control`,
+The source repository includes `rofi-search`, `brightness-control`,
 `remind`, and `remind-daemon`, under MIT. DexFlux therefore builds them from
 a pinned source commit instead of copying opaque binaries. The build output
 goes to `~/.local/bin`; existing binaries are left untouched unless
@@ -83,3 +83,12 @@ backend can be built with the optional HyprTools module. Themes are copied only
 when their destination does not already exist, and the Remind service remains
 disabled unless explicitly enabled. No personal keybinds or generated monitor
 files are copied.
+
+## Wallpaper sync portability
+
+The personal `WallpaperAwww.sh` helper previously assumed the
+`~/.cache/awww/0.12.1/` directory. DexFlux's `wallpaper-sync` module instead
+searches the versioned cache directories for the selected monitor, chooses the
+newest matching cache entry, and writes a stable symlink only under
+`~/.local/state/dexflux/wallpaper/`. Wallust regeneration is explicit, and
+existing Hyprland/Rofi settings remain untouched.
