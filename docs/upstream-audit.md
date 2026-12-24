@@ -26,19 +26,24 @@ Notable v2.0.0 additions/refactors include:
 ## DexFlux porting policy
 
 DexFlux is an add-on layer for an already working system, not an OS installer.
-The initial port deliberately excludes the ISO, base installer, package
-transactions, boot/login theming, wholesale dotfile deployment, and automatic
-hardware configuration.
+The current implementation deliberately excludes the ISO, base installer,
+package transactions, boot/login theming, wholesale dotfile deployment, and
+automatic hardware configuration.
 
-The first standalone ports are:
+Implemented opt-in modules:
 
 1. **sleep-manager** — a policy-aware helper installed under
    `~/.local/share/dexflux/`. No keybind, wlogout layout, logind policy, swap,
    initramfs, or kernel command line is changed.
 2. **waybar-updates** — a read-only update status helper with explicit errors and
    a five-minute shared cache. It never upgrades packages.
+3. **remind-rofi** — a Rofi front-end for the separately managed Remind CLI. It
+   does not modify the user's Rofi theme or add a keybinding.
+4. **hyprtools** — a source builder for the separate HyprTools Rust workspace,
+   pinned to a reviewed commit. Existing binaries are not overwritten without
+   an explicit `--force`, and the reminder service is opt-in.
 
-Quick Settings and other Python helpers will be ported separately after
+Quick Settings and other Python helpers remain future work until their
 HyprFlux-specific paths, packages, Rofi themes, app defaults, and config
 assumptions are removed or made optional.
 
