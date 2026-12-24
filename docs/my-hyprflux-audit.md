@@ -7,9 +7,11 @@ This audit was refreshed against the latest `master` snapshot of the private
 - Latest inspected commit: `8090be4360433b354a6aa4746bb311fdc4d77c8b`
 - The newer snapshot is one commit ahead and changes 16 paths.
 
-The private repository is used only to learn compatibility and workflow
-requirements. Its complete config, profile images, backup folders, generated
-wallpaper data, and user-specific assets are not copied into this public repo.
+The private repository is used to learn compatibility and workflow requirements.
+Its complete config, profile images, backup folders, generated wallpaper data,
+and user-specific assets are not copied into this public repo. The active
+script files are ported separately into the opt-in `personal-scripts` module;
+this does not copy the configuration or rewrite the live setup.
 
 ## Stable compatibility facts
 
@@ -44,6 +46,8 @@ The latest commit adds or updates:
   detect the installed version/layout instead of assuming that path.
 - Updated music selection and blur toggling helpers.
 - Updated personal keybinds and monitor profile timestamps.
+- The current active script inventory across `scripts/` and `UserScripts/`,
+  plus `hyprlock/Scripts/songdetail.sh` and `initial-boot.sh`.
 
 The ELF files correspond to tools in the separate public
 [`dex0o0/hyprtools`](https://github.com/dex0o0/hyprtools) Rust workspace.
@@ -52,6 +56,38 @@ The source repository includes `rofi-search`, `brightness-control`,
 a pinned source commit instead of copying opaque binaries. The build output
 goes to `~/.local/bin`; existing binaries are left untouched unless
 `--force` is explicitly selected, in which case backups are created.
+
+## Personal script migration
+
+The `personal-scripts` module ports **76 active script files** from source
+commit `8090be4360433b354a6aa4746bb311fdc4d77c8b`. It preserves the
+`scripts/`, `UserScripts/`, and Hyprlock helper layout under
+`~/.local/share/dexflux/modules/personal-scripts/`.
+
+The migration deliberately excludes:
+
+- `.bak` and other backup copies;
+- the prebuilt `brightness-control` and `rofi-search` ELF binaries, which
+  are built from source by the separate `hyprtools` module;
+- Hyprland configuration, user keybinds, startup configuration, themes, fonts,
+  profile images, and generated wallpaper content.
+
+The following are present but non-executable (mode `0644`) under
+`manual-only/`: the one-time `initial-boot.sh`, OS package updater,
+HyprFlux/KooLs updater scripts, NixOS-specific helpers, a mount helper with a
+device-path assumption, the Swww/Wallust legacy helper, and the older reminder
+UI already superseded by DexFlux's `remind-rofi` module.
+
+Two obsolete absolute paths pointing at `/home/ahmad` were generalized:
+`SyncBlog.sh` now supports `DEXFLUX_BLOG_SOURCE`,
+`DEXFLUX_BLOG_DESTINATION`, and `DEXFLUX_BLOG_REPO`; `notes-ai` supports
+`NOTES_ROOT` and otherwise defaults below `$HOME/Documents`.
+
+Licensing is retained per source: HyprFlux-derived content remains MIT,
+JaKooLit-derived helpers remain GPL-3.0 (license included in the module), and
+the ArchWiki wallpaper rotation example is attributed under CC BY-SA 4.0.
+The module does not install dependencies or change any existing keybind,
+startup entry, or live script path.
 
 ## Manual keybind review flags
 
@@ -76,13 +112,17 @@ DexFlux installs only into its own
 - startup apps, existing keybinds, window rules, or environment variables;
 - generated monitor and workspace profiles;
 - Waybar, Quickshell, Rofi, SwayNC, wlogout, or lock-screen configuration;
-- user scripts, images, themes, or fonts.
+- the original user script paths, images, themes, or fonts.
 
-The Rofi reminder workflow has been ported as an opt-in module. Its command-line
-backend can be built with the optional HyprTools module. Themes are copied only
-when their destination does not already exist, and the Remind service remains
-disabled unless explicitly enabled. No personal keybinds or generated monitor
-files are copied.
+The `personal-scripts` module is an independent, optional copy under the
+DexFlux module directory. It does not move, delete, or replace files under
+`~/.config/hypr/scripts` or the original `UserScripts` path, and it does not
+add any keybinds.
+
+The Rofi reminder workflow also exists as a maintained opt-in DexFlux module.
+Its command-line backend can be built with the optional HyprTools module.
+Themes are copied only when their destination does not already exist, and the
+Remind service remains disabled unless explicitly enabled.
 
 ## Wallpaper sync portability
 
