@@ -18,6 +18,16 @@ die() { printf 'dexflux-hyprtools: error: %s\n' "$*" >&2; exit 1; }
 info() { printf 'dexflux-hyprtools: %s\n' "$*"; }
 warn() { printf 'dexflux-hyprtools: warning: %s\n' "$*" >&2; }
 
+refuse_symlink_paths() {
+  local candidate
+  for candidate in \
+    "$HOME/.local" "$HOME/.local/bin" "$HOME/.local/state" \
+    "$HOME/.local/state/dexflux" "$HOME/.cache" "$HOME/.config" \
+    "$BIN_DIR" "$CACHE_HOME" "$BACKUP_ROOT" "$ROFI_DIR" "$SERVICE_DIR"; do
+    [[ ! -L "$candidate" ]] || die "refusing symlinked path: $candidate"
+  done
+}
+
 usage() {
   cat <<'USAGE'
 Build and install the pinned HyprTools source without replacing desktop configs.
@@ -64,8 +74,8 @@ prepare_source() {
     return
   fi
 
+  refuse_symlink_paths
   mkdir -p -- "$CACHE_HOME"
-  [[ ! -L "$CACHE_HOME" ]] || die "refusing symlinked cache directory"
 
   if [[ ! -d "$SOURCE_DIR/.git" ]]; then
     [[ ! -e "$SOURCE_DIR" ]] || die "source cache exists but is not a Git checkout"
@@ -93,9 +103,8 @@ build_tools() {
 
 install_binaries() {
   local force="$1" binary source destination backup_dir
+  refuse_symlink_paths
   mkdir -p -- "$BIN_DIR"
-  [[ ! -L "$HOME/.local" && ! -L "$HOME/.local/bin" ]] ||
-    die "refusing symlinked ~/.local or ~/.local/bin"
 
   backup_dir=""
   for binary in "${BINARIES[@]}"; do
@@ -133,8 +142,13 @@ install_themes() {
   mkdir -p -- "$ROFI_DIR"
   [[ ! -L "$ROFI_DIR" ]] || die "refusing symlinked Rofi config directory"
 
+  refuse_symlink_paths
   for theme in "${THEMES[@]}"; do
-    source="$SOURCE_DIR/rofi-themes/$theme"
+    if [[ "$theme" == "remind.rasi" ]]; then
+      source="$SOURCE_DIR/crates/remind/assets/remind.rasi"
+    else
+      source="$SOURCE_DIR/rofi-themes/$theme"
+    fi
     destination="$ROFI_DIR/$theme"
     [[ -f "$source" ]] || die "theme missing from source: $theme"
     if [[ -e "$destination" || -L "$destination" ]]; then
@@ -152,8 +166,8 @@ enable_remind_service() {
   source="$SOURCE_DIR/packaging/remind.service"
   destination="$SERVICE_DIR/remind.service"
   [[ -f "$source" ]] || die "remind.service missing from HyprTools source"
+  refuse_symlink_paths
   mkdir -p -- "$SERVICE_DIR"
-  [[ ! -L "$SERVICE_DIR" ]] || die "refusing symlinked systemd user directory"
 
   if [[ -e "$destination" || -L "$destination" ]]; then
     die "service file already exists; refusing to overwrite: $destination"
