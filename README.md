@@ -92,6 +92,11 @@ profile images, backup copies, generated wallpapers, or personal keybinds.
 See [the personal configuration audit](docs/my-hyprflux-audit.md) and
 [the HyprFlux v2.0.0 audit](docs/upstream-audit.md).
 
+## Roadmap
+
+The implementation plan, phase exit criteria, outstanding work, and development
+workflow are tracked in [`todo.md`](todo.md).
+
 ## Development
 
 Run tests with:
