@@ -28,14 +28,17 @@ warn() { printf 'dexflux: warning: %s\n' "$*" >&2; }
 ensure_storage_paths() {
   local home_real module_real backup_real candidate
   home_real="$(realpath -e -- "$HOME")" || die "could not resolve HOME"
+
   for candidate in \
     "$HOME/.local" "$HOME/.local/share" "$HOME/.local/share/dexflux" \
     "$HOME/.local/state" "$HOME/.local/state/dexflux"; do
     [[ ! -L "$candidate" ]] || die "refusing symlinked storage path: $candidate"
   done
+
   mkdir -p -- "$MODULE_ROOT" "$BACKUP_ROOT"
   module_real="$(realpath -e -- "$MODULE_ROOT")" || die "could not resolve module directory"
   backup_real="$(realpath -e -- "$BACKUP_ROOT")" || die "could not resolve backup directory"
+
   [[ "$module_real" == "$home_real/.local/share/dexflux/modules" ]] ||
     die "module directory resolves outside the expected user-local path"
   [[ "$backup_real" == "$home_real/.local/state/dexflux/backups" ]] ||
@@ -43,34 +46,95 @@ ensure_storage_paths() {
 }
 
 valid_module() {
-  [[ "$1" =~ ^[a-z0-9][a-z0-9-]*$ ]] &&
-    [[ -d "$ROOT/modules/$1/payload" ]] &&
-    [[ -f "$ROOT/modules/$1/manifest.tsv" ]]
+  local name="$1"
+  local directory="$ROOT/modules/$1"
+
+  [[ "$name" =~ ^[a-z0-9][a-z0-9-]*$ ]] &&
+    [[ -d "$directory" && ! -L "$directory" ]] &&
+    [[ -d "$directory/payload" && ! -L "$directory/payload" ]] &&
+    [[ -f "$directory/manifest.tsv" && ! -L "$directory/manifest.tsv" ]]
+}
+
+validate_manifest_path() {
+  local path="$1" segment
+  local -a segments=()
+
+  [[ "$path" =~ ^([A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+$ ]] || return 1
+  IFS='/' read -r -a segments <<< "$path"
+  for segment in "${segments[@]}"; do
+    [[ "$segment" != "." && "$segment" != ".." ]] || return 1
+  done
+}
+
+validate_payload_file() {
+  local directory="$1" file="$2" current part index
+  local -a segments=()
+
+  validate_manifest_path "$file" ||
+    die "unsafe payload path in $(basename -- "$directory"): $file"
+
+  IFS='/' read -r -a segments <<< "$file"
+  current="$directory/payload"
+
+  for ((index = 0; index < ${#segments[@]}; index++)); do
+    part="${segments[index]}"
+    current="$current/$part"
+
+    if (( index == ${#segments[@]} - 1 )); then
+      [[ -f "$current" && ! -L "$current" ]] ||
+        die "missing, non-regular, or symlinked payload file: $file"
+    else
+      [[ -d "$current" && ! -L "$current" ]] ||
+        die "payload path contains a missing or symlinked directory: $file"
+    fi
+  done
 }
 
 check_module() {
-  local name="$1" directory file mode requirement
+  local name="$1" directory line file mode requirement
+  local count=0
+  local -A seen=()
+
   valid_module "$name" || die "unknown or incomplete module: $name"
   directory="$ROOT/modules/$name"
 
-  while IFS='|' read -r file mode; do
-    [[ -z "$file" || "$file" == \#* ]] && continue
-    [[ "$file" != /* && "$file" != *..* && "$file" != *'|'* ]] ||
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    [[ -z "$line" || "$line" == \#* ]] && continue
+
+    [[ "$line" == *"|"* ]] || die "malformed manifest entry in $name"
+    file="${line%%|*}"
+    mode="${line#*|}"
+    [[ "$mode" != *"|"* && -n "$file" && -n "$mode" ]] ||
+      die "manifest entries must contain exactly one path|mode pair in $name"
+
+    validate_manifest_path "$file" ||
       die "unsafe payload path in $name: $file"
-    [[ "$mode" =~ ^0?[0-7]{3}$ ]] || die "invalid mode for $file"
-    [[ -f "$directory/payload/$file" && ! -L "$directory/payload/$file" ]] ||
-      die "missing or unsafe payload file: $file"
+    [[ "$mode" =~ ^0?[0-7]{3}$ ]] ||
+      die "invalid or unsafe mode for $file (special permission bits are not allowed)"
+
+    [[ -z "${seen[$file]:-}" ]] || die "duplicate payload path in $name: $file"
+    seen["$file"]=1
+    validate_payload_file "$directory" "$file"
+    ((count += 1))
   done < "$directory/manifest.tsv"
 
-  if [[ -f "$directory/requires.txt" ]]; then
-    while IFS= read -r requirement; do
+  (( count > 0 )) || die "manifest is empty: $name"
+
+  if [[ -e "$directory/requires.txt" || -L "$directory/requires.txt" ]]; then
+    [[ -f "$directory/requires.txt" && ! -L "$directory/requires.txt" ]] ||
+      die "requires.txt must be a regular, non-symlinked file in $name"
+
+    while IFS= read -r requirement || [[ -n "$requirement" ]]; do
       [[ -z "$requirement" || "$requirement" == \#* ]] && continue
+      [[ "$requirement" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ]] ||
+        die "invalid command name in $name/requires.txt: $requirement"
       if ! command -v "$requirement" >/dev/null 2>&1; then
         warn "$name requires '$requirement' (not found)"
         return 1
       fi
     done < "$directory/requires.txt"
   fi
+
   info "module $name: checks passed"
 }
 
@@ -78,7 +142,7 @@ list_modules() {
   local manifest name description
   printf '%-22s %s\n' "MODULE" "DESCRIPTION"
   for manifest in "$ROOT"/modules/*/manifest.tsv; do
-    [[ -f "$manifest" ]] || continue
+    [[ -f "$manifest" && ! -L "$manifest" ]] || continue
     name="$(basename -- "$(dirname -- "$manifest")")"
     description="$(head -n 1 "$(dirname -- "$manifest")/README.md" 2>/dev/null || printf 'No description')"
     printf '%-22s %s\n' "$name" "$description"
@@ -90,67 +154,78 @@ module_hash() {
 }
 
 install_module() {
-  local name="$1" dry_run="$2" source destination backup stage file mode hash kind
+  local name="$1" dry_run="$2"
+  local source destination backup stage file mode line hash kind
+
   check_module "$name" || die "requirements are not satisfied for $name"
   source="$ROOT/modules/$name"
   destination="$MODULE_ROOT/$name"
 
   if [[ "$dry_run" == 1 ]]; then
     info "would install $name into $destination"
-    while IFS='|' read -r file mode; do
-      [[ -z "$file" || "$file" == \#* ]] && continue
+    while IFS= read -r line || [[ -n "$line" ]]; do
+      [[ -z "$line" || "$line" == \#* ]] && continue
+      file="${line%%|*}"
+      mode="${line#*|}"
       info "would copy $file (mode $mode)"
     done < "$source/manifest.tsv"
+    info "unlisted payload files will not be installed"
     info "dry-run complete; no files changed"
     return 0
   fi
 
-  if (( EUID == 0 )); then
-    die "refusing to install as root; run this from your desktop user"
-  fi
-
+  (( EUID != 0 )) || die "refusing to install as root; run this from your desktop user"
   ensure_storage_paths
+
   [[ ! -L "$MODULE_ROOT" && ! -L "$destination" ]] ||
     die "refusing to install through a symlink"
+  [[ ! -e "$destination" || -d "$destination" ]] ||
+    die "existing module path is not a directory: $destination"
 
   stage="$(mktemp -d "$MODULE_ROOT/.stage.XXXXXX")"
-  if ! cp -a -- "$source/payload/." "$stage/"; then
-    rm -rf -- "$stage"
-    die "could not prepare module payload"
-  fi
-  while IFS='|' read -r file mode; do
-    [[ -z "$file" || "$file" == \#* ]] && continue
-    chmod "$mode" -- "$stage/$file" || {
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    [[ -z "$line" || "$line" == \#* ]] && continue
+    file="${line%%|*}"
+    mode="${line#*|}"
+    if ! validate_payload_file "$source" "$file" ||
+      ! install -D -m "$mode" -- "$source/payload/$file" "$stage/$file"; then
       rm -rf -- "$stage"
-      die "could not set permissions on $file"
-    }
+      die "could not stage manifest payload: $file"
+    fi
   done < "$source/manifest.tsv"
 
   backup="$(mktemp -d "$BACKUP_ROOT/$(date +%Y%m%d-%H%M%S)-XXXXXX")"
   if [[ -e "$destination" ]]; then
-    [[ -d "$destination" ]] || die "existing module path is not a directory: $destination"
-    mv -- "$destination" "$backup/previous" || {
+    if ! mv -- "$destination" "$backup/previous"; then
       rm -rf -- "$stage" "$backup"
       die "could not move the previous module into its backup"
-    }
+    fi
     kind=replace
   else
     kind=create
   fi
 
   if ! mv -- "$stage" "$destination"; then
-    [[ -e "$backup/previous" ]] && mv -- "$backup/previous" "$destination"
+    [[ ! -e "$backup/previous" ]] || mv -- "$backup/previous" "$destination"
     rm -rf -- "$stage" "$backup"
     die "could not activate the new module; previous files were restored"
   fi
 
   hash="$(module_hash "$name")" || {
     rm -rf -- "$destination"
-    [[ -e "$backup/previous" ]] && mv -- "$backup/previous" "$destination"
+    [[ ! -e "$backup/previous" ]] || mv -- "$backup/previous" "$destination"
+    rm -rf -- "$backup"
     die "could not verify installed module"
   }
 
-  printf '%s|%s|%s\n' "$kind" "$name" "$hash" > "$backup/manifest.tsv"
+  if ! printf '%s|%s|%s\n' "$kind" "$name" "$hash" > "$backup/.manifest.tmp" ||
+    ! mv -- "$backup/.manifest.tmp" "$backup/manifest.tsv"; then
+    rm -rf -- "$destination"
+    [[ ! -e "$backup/previous" ]] || mv -- "$backup/previous" "$destination"
+    rm -rf -- "$backup"
+    die "could not write backup metadata; previous files were restored"
+  fi
+
   info "installed $name"
   info "backup: $backup"
 }
@@ -158,35 +233,74 @@ install_module() {
 restore_backup() {
   local backup_id="$1" force="$2" dry_run="$3"
   local backup kind name expected destination actual root_real
+  local line remainder displaced moved_current=0 moved_previous=0
+  local -a manifest_lines=()
+
   (( EUID != 0 )) || die "refusing to restore as root; run this from your desktop user"
   ensure_storage_paths
-  [[ -d "$BACKUP_ROOT" ]] || die "no DexFlux backups exist"
+  [[ -d "$BACKUP_ROOT" && ! -L "$BACKUP_ROOT" ]] || die "no DexFlux backups exist"
 
   if [[ "$backup_id" == latest ]]; then
-    local candidate
+    local candidate candidate_mtime latest_mtime=""
     backup_id=""
     for candidate in "$BACKUP_ROOT"/*; do
-      [[ -d "$candidate" && -f "$candidate/manifest.tsv" && ! -e "$candidate/.restored" ]] || continue
-      backup_id="$(basename -- "$candidate")"
+      [[ -d "$candidate" && ! -L "$candidate" &&
+        -f "$candidate/manifest.tsv" && ! -L "$candidate/manifest.tsv" &&
+        ! -e "$candidate/.restored" && ! -L "$candidate/.restored" ]] || continue
+      candidate_mtime="$(stat -c '%y' -- "$candidate")" || continue
+      if [[ -z "$latest_mtime" || "$candidate_mtime" > "$latest_mtime" ]]; then
+        latest_mtime="$candidate_mtime"
+        backup_id="$(basename -- "$candidate")"
+      fi
     done
     [[ -n "$backup_id" ]] || die "no unrestored DexFlux backups exist"
   fi
 
   [[ "$backup_id" =~ ^[0-9]{8}-[0-9]{6}-[[:alnum:]]{6}$ ]] ||
     die "invalid backup id"
+  [[ ! -L "$BACKUP_ROOT/$backup_id" && -d "$BACKUP_ROOT/$backup_id" ]] ||
+    die "backup not found or is a symlink"
+
   backup="$BACKUP_ROOT/$backup_id"
   root_real="$(realpath -e -- "$BACKUP_ROOT")"
   backup="$(realpath -e -- "$backup")" || die "backup not found"
   case "$backup" in "$root_real"/*) ;; *) die "backup path escapes the backup directory" ;; esac
-  [[ -f "$backup/manifest.tsv" && ! -e "$backup/.restored" ]] ||
+  [[ -f "$backup/manifest.tsv" && ! -L "$backup/manifest.tsv" &&
+    ! -e "$backup/.restored" && ! -L "$backup/.restored" ]] ||
     die "backup is missing or has already been restored"
 
-  IFS='|' read -r kind name expected < "$backup/manifest.tsv"
+  mapfile -t manifest_lines < "$backup/manifest.tsv"
+  (( ${#manifest_lines[@]} == 1 )) || die "invalid backup metadata"
+  line="${manifest_lines[0]}"
+  [[ "$line" == *"|"* ]] || die "invalid backup metadata"
+  kind="${line%%|*}"
+  remainder="${line#*|}"
+  [[ "$remainder" == *"|"* ]] || die "invalid backup metadata"
+  name="${remainder%%|*}"
+  expected="${remainder#*|}"
+  [[ "$expected" != *"|"* ]] || die "invalid backup metadata"
+
+  [[ "$kind" == replace || "$kind" == create ]] || die "invalid backup action"
   [[ "$name" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "invalid module name in backup"
+  [[ "$expected" =~ ^[a-f0-9]{64}$ ]] || die "invalid module hash in backup"
+
   destination="$MODULE_ROOT/$name"
   [[ ! -L "$destination" ]] || die "refusing to restore through a symlink"
   [[ ! -e "$destination" || -d "$destination" ]] ||
     die "restore destination exists but is not a directory"
+
+  if [[ "$kind" == replace ]]; then
+    [[ -d "$backup/previous" && ! -L "$backup/previous" ]] ||
+      die "previous module backup is missing or is a symlink"
+  elif [[ -e "$backup/previous" || -L "$backup/previous" ]]; then
+    die "unexpected previous-module data in create backup"
+  fi
+
+  displaced="$backup/.current"
+  [[ ! -e "$displaced" && ! -L "$displaced" ]] ||
+    die "backup contains an incomplete restore transaction"
+  [[ ! -e "$backup/.restored.tmp" && ! -L "$backup/.restored.tmp" ]] ||
+    die "backup contains incomplete restore metadata"
 
   if [[ -d "$destination" ]]; then
     actual="$(module_hash "$name")"
@@ -200,22 +314,40 @@ restore_backup() {
     return 0
   fi
 
-  case "$kind" in
-    replace)
-      [[ -d "$backup/previous" ]] || die "previous module backup is missing"
-      rm -rf -- "$destination"
-      mkdir -p -- "$MODULE_ROOT"
-      mv -- "$backup/previous" "$destination"
-      ;;
-    create)
-      rm -rf -- "$destination"
-      ;;
-    *)
-      die "unknown backup action: $kind"
-      ;;
-  esac
+  if [[ -e "$destination" ]]; then
+    mv -- "$destination" "$displaced" ||
+      die "could not stage the current module for restore"
+    moved_current=1
+  fi
 
-  : > "$backup/.restored"
+  if [[ "$kind" == replace ]]; then
+    if ! mv -- "$backup/previous" "$destination"; then
+      if (( moved_current )); then
+        mv -- "$displaced" "$destination" ||
+          warn "could not roll back the current module; recovery data remains at $displaced"
+      fi
+      die "could not activate the previous module"
+    fi
+    moved_previous=1
+  fi
+
+  if ! : > "$backup/.restored.tmp" ||
+    ! mv -- "$backup/.restored.tmp" "$backup/.restored"; then
+    if (( moved_previous )); then
+      mv -- "$destination" "$backup/previous" ||
+        warn "could not put the previous module back into its backup"
+    fi
+    if (( moved_current )); then
+      mv -- "$displaced" "$destination" ||
+        warn "could not roll back the current module; recovery data remains at $displaced"
+    fi
+    die "could not mark the backup as restored; the restore was rolled back where possible"
+  fi
+
+  if (( moved_current )); then
+    rm -rf -- "$displaced" || warn "restored successfully, but old installed files remain in $displaced"
+  fi
+
   info "restored $name from $backup_id"
 }
 
@@ -251,13 +383,19 @@ case "$action" in
     backup_id=latest
     force=0
     dry_run=0
+    positional_seen=0
     while [[ "$#" -gt 0 ]]; do
       case "$1" in
         --force) force=1; shift ;;
         --dry-run) dry_run=1; shift ;;
-        latest) backup_id=latest; shift ;;
+        latest|[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-*)
+          (( positional_seen == 0 )) || die "specify only one backup id"
+          backup_id="$1"
+          positional_seen=1
+          shift
+          ;;
         -*) die "unknown restore option: $1" ;;
-        *) backup_id="$1"; shift ;;
+        *) die "invalid backup id: $1" ;;
       esac
     done
     restore_backup "$backup_id" "$force" "$dry_run"
