@@ -163,7 +163,7 @@ validate_payload_file() {
 }
 
 check_module() {
-  local name="$1" directory line file mode requirement
+  local name="$1" check_requirements="${2:-1}" directory line file mode requirement
   local count=0
   local -A seen=()
 
@@ -192,7 +192,7 @@ check_module() {
 
   (( count > 0 )) || die "manifest is empty: $name"
 
-  if [[ -e "$directory/requires.txt" || -L "$directory/requires.txt" ]]; then
+  if (( check_requirements )) && [[ -e "$directory/requires.txt" || -L "$directory/requires.txt" ]]; then
     [[ -f "$directory/requires.txt" && ! -L "$directory/requires.txt" ]] ||
       die "requires.txt must be a regular, non-symlinked file in $name"
 
@@ -211,15 +211,42 @@ check_module() {
 }
 
 list_modules() {
-  local manifest name description
-  printf '%-22s %s\n' "MODULE" "DESCRIPTION"
+  local manifest name description first=1
+  if (( JSON_OUTPUT )); then
+    printf '{"schema_version":1,"modules":['
+  else
+    printf '%-22s %s\n' "MODULE" "DESCRIPTION"
+  fi
   for manifest in "$ROOT"/modules/*/manifest.tsv; do
     [[ -f "$manifest" && ! -L "$manifest" ]] || continue
     name="$(basename -- "$(dirname -- "$manifest")")"
     description="$(head -n 1 "$(dirname -- "$manifest")/README.md" 2>/dev/null || printf 'No description')"
-    printf '%-22s %s\n' "$name" "$description"
+    if (( JSON_OUTPUT )); then
+      (( first )) || printf ','
+      first=0
+      printf '{"name":'
+      json_quote "$name"
+      printf ',"description":'
+      json_quote "$description"
+      printf '}'
+    else
+      printf '%-22s %s\n' "$name" "$description"
+    fi
   done
+  if (( JSON_OUTPUT )); then printf ']}\n'; fi
 }
+
+module_requirements_ok() {
+  local name="$1" requirement file="$ROOT/modules/$1/requires.txt"
+  [[ -e "$file" || -L "$file" ]] || return 0
+  [[ -f "$file" && ! -L "$file" ]] || return 1
+  while IFS= read -r requirement || [[ -n "$requirement" ]]; do
+    [[ -z "$requirement" || "$requirement" == \#* ]] && continue
+    [[ "$requirement" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ]] || return 1
+    command -v "$requirement" >/dev/null 2>&1 || return 1
+  done < "$file"
+}
+
 
 module_hash() {
   tar -C "$MODULE_ROOT" -cf - "$1" | sha256sum | cut -d ' ' -f 1
@@ -587,6 +614,105 @@ uninstall_module() {
   clear_installed_state "$name" || warn "uninstalled module, but stale integrity metadata remains"
   info "uninstalled $name"
   info "restore with: ./install.sh restore $(basename -- "$backup")"
+}
+
+doctor() {
+  local command_name name manifest source_valid requirements_ok installed integrity actual
+  local overall_ok=1
+  local -a core_commands=(bash tar sha256sum realpath install mktemp flock stat find head sed)
+  local -a checks=() modules=()
+
+  for command_name in "\${core_commands[@]}"; do
+    if command -v "$command_name" >/dev/null 2>&1; then
+      checks+=("{\\"name\\":$(json_quote "$command_name"),\\"ok\\":true}")
+    else
+      checks+=("{\\"name\\":$(json_quote "$command_name"),\\"ok\\":false}")
+      overall_ok=0
+    fi
+  done
+
+  for name in data state config cache; do
+    case "$name" in
+      data) actual="$DATA_HOME" ;;
+      state) actual="$STATE_HOME" ;;
+      config) actual="$CONFIG_HOME" ;;
+      cache) actual="$CACHE_HOME" ;;
+    esac
+    if path_has_symlink "$actual"; then
+      checks+=("{\\"name\\":\\"XDG_$name\\",\\"ok\\":false,\\"path\\":$(json_quote "$actual"),\\"detail\\":\\"symlinked path component\\"}")
+      overall_ok=0
+    else
+      checks+=("{\\"name\\":\\"XDG_$name\\",\\"ok\\":true,\\"path\\":$(json_quote "$actual")}")
+    fi
+  done
+
+  for manifest in "$ROOT"/modules/*/manifest.tsv; do
+    [[ -f "$manifest" && ! -L "$manifest" ]] || continue
+    name="$(basename -- "$(dirname -- "$manifest")")"
+    if check_module "$name" 0 >/dev/null 2>&1; then source_valid=true; else source_valid=false; fi
+    if module_requirements_ok "$name"; then requirements_ok=true; else requirements_ok=false; fi
+    installed=false
+    integrity=not-installed
+    if [[ -d "$MODULE_ROOT/$name" && ! -L "$MODULE_ROOT/$name" ]]; then
+      installed=true
+      read_installed_state "$name"
+      if [[ "$STATE_STATUS" == valid ]]; then
+        actual="$(module_hash "$name" 2>/dev/null || true)"
+        if [[ -n "$actual" && "$actual" == "$STATE_HASH" ]]; then integrity=clean; else integrity=modified; fi
+      elif [[ "$STATE_STATUS" == invalid ]]; then
+        integrity=invalid-state
+      else
+        integrity=untracked
+      fi
+    elif [[ -e "$MODULE_ROOT/$name" || -L "$MODULE_ROOT/$name" ]]; then
+      integrity=unsafe-path
+    fi
+
+    if [[ "$source_valid" != true || ( "$installed" == true && ( "$requirements_ok" != true || "$integrity" != clean ) ) ]]; then
+      overall_ok=0
+    fi
+    modules+=("{\\"name\\":$(json_quote "$name"),\\"source_valid\\":$source_valid,\\"requirements_ok\\":$requirements_ok,\\"installed\\":$installed,\\"integrity\\":$(json_quote "$integrity")}")
+  done
+
+  if (( JSON_OUTPUT )); then
+    printf '{"schema_version":1,"ok":%s,"checks":[%s],"modules":[%s]}\\n' \\
+      "$([[ "$overall_ok" == 1 ]] && printf true || printf false)" \\
+      "$(IFS=,; printf '%s' "\${checks[*]}")" \\
+      "$(IFS=,; printf '%s' "\${modules[*]}")"
+  else
+    printf 'DexFlux doctor\\n'
+    for command_name in "\${core_commands[@]}"; do
+      if command -v "$command_name" >/dev/null 2>&1; then
+        printf '  [ok]      command: %s\\n' "$command_name"
+      else
+        printf '  [missing] command: %s\\n' "$command_name"
+      fi
+    done
+    printf '  [info]    XDG_DATA_HOME:   %s\\n' "$DATA_HOME"
+    printf '  [info]    XDG_STATE_HOME:  %s\\n' "$STATE_HOME"
+    printf '  [info]    XDG_CONFIG_HOME: %s\\n' "$CONFIG_HOME"
+    printf '  [info]    XDG_CACHE_HOME:  %s\\n' "$CACHE_HOME"
+    printf '\\nModules\\n%-22s %-8s %-12s %s\\n' "NAME" "SOURCE" "REQUIRES" "INSTALLED"
+    for manifest in "$ROOT"/modules/*/manifest.tsv; do
+      [[ -f "$manifest" && ! -L "$manifest" ]] || continue
+      name="$(basename -- "$(dirname -- "$manifest")")"
+      if check_module "$name" 0 >/dev/null 2>&1; then source_valid=ok; else source_valid=invalid; fi
+      if module_requirements_ok "$name"; then requirements_ok=ok; else requirements_ok=missing; fi
+      if [[ -d "$MODULE_ROOT/$name" && ! -L "$MODULE_ROOT/$name" ]]; then
+        read_installed_state "$name"
+        if [[ "$STATE_STATUS" == valid ]]; then
+          actual="$(module_hash "$name" 2>/dev/null || true)"
+          [[ -n "$actual" && "$actual" == "$STATE_HASH" ]] && integrity=clean || integrity=modified
+        else
+          integrity=untracked
+        fi
+      else
+        integrity=not-installed
+      fi
+      printf '%-22s %-8s %-12s %s\\n' "$name" "$source_valid" "$requirements_ok" "$integrity"
+    done
+  fi
+  (( overall_ok == 1 ))
 }
 
 action="help"
