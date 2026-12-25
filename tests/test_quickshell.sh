@@ -31,6 +31,25 @@ printf '{"custom":true}\n' > "$USER_CONFIG"
 bash "$SCRIPT" link
 [[ "$(cat "$USER_CONFIG")" == '{"custom":true}' ]]
 
+# IPC must be routed to the named DexFlux config, not the default Quickshell instance.
+mkdir -p "$TEMP/bin"
+cat > "$TEMP/bin/qs" <<'QS'
+#!/usr/bin/env bash
+printf '%s\n' "$@" > "$QS_ARGS_FILE"
+QS
+chmod 755 "$TEMP/bin/qs"
+export QS_ARGS_FILE="$TEMP/qs-args"
+PATH="$TEMP/bin:$PATH" bash "$SCRIPT" ipc spectrum toggle
+mapfile -t QS_ARGS < "$QS_ARGS_FILE"
+[[ "${#QS_ARGS[@]}" -eq 6 ]]
+[[ "${QS_ARGS[0]}" == "--path" ]]
+[[ "${QS_ARGS[1]}" == "$LINK" ]]
+[[ "${QS_ARGS[2]}" == "ipc" ]]
+[[ "${QS_ARGS[3]}" == "call" ]]
+[[ "${QS_ARGS[4]}" == "spectrum" ]]
+[[ "${QS_ARGS[5]}" == "toggle" ]]
+bash -n "$SCRIPT"
+
 bash "$SCRIPT" unlink
 mkdir -p "$LINK"
 printf 'user data\n' > "$LINK/keep.txt"
