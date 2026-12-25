@@ -18,10 +18,19 @@ exit 0
 MOCK
 cat > "$TEMP/bin/hyprctl" <<'MOCK'
 #!/usr/bin/env bash
-printf '[]\n'
+[[ "$*" == "monitors -j" ]] || exit 2
+printf '[{"name":"%s","focused":true}]\n' "$MOCK_MONITOR"
 MOCK
 cat > "$TEMP/bin/jq" <<'MOCK'
 #!/usr/bin/env bash
+expected_filter='-er [.[] | select(.focused == true)][0].name'
+[[ "$*" == "$expected_filter" ]] || exit 2
+
+# Consume the complete input just like jq does. Leaving stdin unread makes
+# hyprctl receive SIGPIPE under the production script's pipefail setting.
+monitor_json="$(cat)"
+[[ "$monitor_json" == *"\"name\":\"$MOCK_MONITOR\""* ]] || exit 1
+[[ "$monitor_json" == *'"focused":true'* ]] || exit 1
 printf '%s\n' "$MOCK_MONITOR"
 MOCK
 cat > "$TEMP/bin/strings" <<'MOCK'
