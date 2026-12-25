@@ -713,7 +713,7 @@ detect_module_integration() {
         "$CONFIG_HOME/hypr/hyprland.lua" \
         "$CONFIG_HOME/hypr/hyprland.conf" \
         "$CONFIG_HOME/hypr/hyprland.hl"; do
-        [[ -f "$candidate" && ! -L "$candidate" ]] && paths+=("$candidate")
+        [[ -f "$candidate" || -L "$candidate" ]] && paths+=("$candidate")
       done
       ;;
     hyprtools)
@@ -729,7 +729,7 @@ detect_module_integration() {
       for candidate in \
         "$CONFIG_HOME/hypr/scripts" \
         "$CONFIG_HOME/hypr/UserScripts"; do
-        [[ -d "$candidate" && ! -L "$candidate" ]] && paths+=("$candidate")
+        [[ -d "$candidate" || -L "$candidate" ]] && paths+=("$candidate")
       done
       ;;
     quickshell)
@@ -739,7 +739,7 @@ detect_module_integration() {
         linked_real="$(realpath -e -- "$candidate" 2>/dev/null || true)"
         source_real=""
         if [[ -d "$MODULE_ROOT/quickshell/quickshell" &&
-          ! -L "$MODULE_ROOT/quickshell/quickshell" ]]; then
+          ! -L "$MODULE_ROOT/quickshell" && ! -L "$MODULE_ROOT/quickshell/quickshell" ]]; then
           source_real="$(realpath -e -- "$MODULE_ROOT/quickshell/quickshell" 2>/dev/null || true)"
           read_installed_state quickshell
           if [[ "$STATE_STATUS" == valid ]]; then
@@ -759,14 +759,14 @@ detect_module_integration() {
       ;;
     remind-rofi)
       candidate="$CONFIG_HOME/rofi/remind.rasi"
-      [[ -f "$candidate" && ! -L "$candidate" ]] && paths+=("$candidate")
+      [[ -f "$candidate" || -L "$candidate" ]] && paths+=("$candidate")
       ;;
     rofi-config)
       for candidate in \
         "$CONFIG_HOME/rofi/config.rasi" \
         "$CONFIG_HOME/rofi/master-config.rasi" \
         "$CONFIG_HOME/rofi/colors.rasi"; do
-        [[ -f "$candidate" && ! -L "$candidate" ]] && paths+=("$candidate")
+        [[ -f "$candidate" || -L "$candidate" ]] && paths+=("$candidate")
       done
       ;;
     sleep-manager)
@@ -774,7 +774,7 @@ detect_module_integration() {
         "$CONFIG_HOME/hypr/scripts/SleepAction.sh" \
         "$CONFIG_HOME/hypr/UserScripts/SleepAction.sh" \
         "$HOME/.local/bin/SleepAction.sh"; do
-        [[ -f "$candidate" && ! -L "$candidate" ]] && paths+=("$candidate")
+        [[ -f "$candidate" || -L "$candidate" ]] && paths+=("$candidate")
       done
       ;;
     wallpaper-sync)
@@ -782,20 +782,17 @@ detect_module_integration() {
       [[ -e "$candidate" || -L "$candidate" ]] && paths+=("$candidate")
       ;;
     waybar-updates)
-      candidate="$CONFIG_HOME/waybar"
-      if [[ -d "$candidate" && ! -L "$candidate" ]]; then
-        while IFS= read -r -d '' candidate; do
-          [[ -f "$candidate" && ! -L "$candidate" ]] || continue
-          content="$(<"$candidate")"
-          if [[ "$content" == *"waybar-updates.py"* ||
-            "$content" == *"custom/dexflux-updates"* ]]; then
-            paths+=("$candidate")
-          fi
-        done < <(
-          find "$CONFIG_HOME/waybar" -type f \
-            \( -name config -o -name config.json -o -name config.jsonc \) -print0 2>/dev/null
-        )
-      fi
+      for candidate in \
+        "$CONFIG_HOME/waybar/config" \
+        "$CONFIG_HOME/waybar/config.json" \
+        "$CONFIG_HOME/waybar/config.jsonc"; do
+        [[ -f "$candidate" ]] || continue
+        content="$(<"$candidate")"
+        if [[ "$content" == *"waybar-updates.py"* ||
+          "$content" == *"custom/dexflux-updates"* ]]; then
+          paths+=("$candidate")
+        fi
+      done
       ;;
   esac
 
