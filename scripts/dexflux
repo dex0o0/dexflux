@@ -16,6 +16,10 @@ STATE_ROOT="$STATE_HOME/dexflux"
 BACKUP_ROOT="$STATE_ROOT/backups"
 INSTALLED_ROOT="$STATE_ROOT/installed"
 LOCK_FILE="$STATE_ROOT/installer.lock"
+CONFIG_FILE="$CONFIG_HOME/dexflux/config"
+COLOR_MODE=auto
+USE_COLOR=0
+CONFIG_ERROR=""
 
 usage() {
   cat <<'USAGE'
@@ -54,21 +58,29 @@ die() {
     printf '{"schema_version":1,"ok":false,"error":'
     json_quote "$*"
     printf '}\n'
+  elif (( USE_COLOR )); then
+    printf '\033[1;31mdexflux: error:\033[0m %s\n' "$*" >&2
   else
     printf 'dexflux: error: %s\n' "$*" >&2
   fi
   exit 1
 }
-
 info() {
   if (( JSON_OUTPUT )); then
     printf 'dexflux: %s\n' "$*" >&2
+  elif (( USE_COLOR )); then
+    printf '\033[1;36mdexflux:\033[0m %s\n' "$*"
   else
     printf 'dexflux: %s\n' "$*"
   fi
 }
-
-warn() { printf 'dexflux: warning: %s\n' "$*" >&2; }
+warn() {
+  if (( USE_COLOR )); then
+    printf '\033[1;33mdexflux: warning:\033[0m %s\n' "$*" >&2
+  else
+    printf 'dexflux: warning: %s\n' "$*" >&2
+  fi
+}
 
 path_has_symlink() {
   local path="$1" current="/" part
@@ -81,6 +93,43 @@ path_has_symlink() {
     [[ ! -L "$current" ]] || return 0
   done
   return 1
+}
+
+load_user_config() {
+  local line key value
+  if path_has_symlink "$CONFIG_FILE"; then
+    CONFIG_ERROR="configuration path contains a symlink"
+    return 0
+  fi
+  [[ -e "$CONFIG_FILE" ]] || return 0
+  if [[ ! -f "$CONFIG_FILE" || -L "$CONFIG_FILE" ]]; then
+    CONFIG_ERROR="configuration file is not a regular file"
+    return 0
+  fi
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    [[ -z "$line" || "$line" == \#* ]] && continue
+    [[ "$line" == *=* ]] || { CONFIG_ERROR="malformed configuration line"; return 0; }
+    key="${line%%=*}"
+    value="${line#*=}"
+    [[ "$value" != *"="* ]] || { CONFIG_ERROR="configuration values cannot contain '='"; return 0; }
+    case "$key" in
+      color)
+        case "$value" in
+          auto|always|never) COLOR_MODE="$value" ;;
+          *) CONFIG_ERROR="invalid color setting (expected auto, always, or never)"; return 0 ;;
+        esac
+        ;;
+      *) CONFIG_ERROR="unknown configuration key: $key"; return 0 ;;
+    esac
+  done < "$CONFIG_FILE"
+}
+
+configure_color() {
+  case "$COLOR_MODE" in
+    always) USE_COLOR=1 ;;
+    never) USE_COLOR=0 ;;
+    auto) [[ -t 1 ]] && USE_COLOR=1 || USE_COLOR=0 ;;
+  esac
 }
 
 safe_mkdir_tree() {
@@ -653,6 +702,12 @@ doctor() {
       checks+=("{\"name\":\"XDG_$name\",\"ok\":true,\"path\":$(json_quote "$actual")}")
     fi
   done
+  if [[ -n "$CONFIG_ERROR" ]]; then
+    checks+=("{\"name\":\"user_config\",\"ok\":false,\"detail\":$(json_quote "$CONFIG_ERROR")}")
+    overall_ok=0
+  else
+    checks+=("{\"name\":\"user_config\",\"ok\":true,\"path\":$(json_quote "$CONFIG_FILE")}")
+  fi
 
   for manifest in "$ROOT"/modules/*/manifest.tsv; do
     [[ -f "$manifest" && ! -L "$manifest" ]] || continue
@@ -719,6 +774,9 @@ doctor() {
   fi
   (( overall_ok == 1 ))
 }
+
+load_user_config
+configure_color
 
 action="help"
 if [[ "$#" -gt 0 ]]; then action="$1"; shift; fi
