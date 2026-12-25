@@ -96,8 +96,13 @@ configuration file. See [`docs/config.example`](docs/config.example), the
 
 `doctor` is read-only. It checks core command availability, XDG path safety,
 the optional CLI config, repository module manifests and payloads, module
-requirements, and integrity records for installed modules. Machine-readable
-`list --json`, `check --json`, and `doctor --json` use schema version 1.
+requirements, and managed-install integrity. It also reports narrowly
+recognized external desktop integrations separately from DexFlux-managed
+packages, including the evidence paths; detection never installs or changes
+anything. An external config does not imply the complete module is installed.
+Machine-readable `list --json`, `check --json`, and `doctor --json` use
+schema version 1. See the [CLI contract](docs/cli-contract.md) for status
+semantics and the supported detection paths.
 
 See the [module manifest specification](docs/module-manifest.md) and
 [installer trust model](docs/installer-threat-model.md) for path validation,
