@@ -1,43 +1,110 @@
-
-// ---- 💫 https://github.com/JaKooLit 💫 ---- */
-/* Main Config Calculator */
-/* Submitted by: https://github.com/JosephArmas */
+/* DexFlux Calculator — graphite and amber */
 
 @import "config.rasi"
-// @import "config-search.rasi"
 
-*{
-  border-color:#a6265f;
-  text-color:#959696;
-  spacing:12;
-  backgrund-color:#581e98;
-  border-radius:20px;
-
+configuration {
+    calc {
+        hint-result: "󰁔  ";
+        hint-welcome: "󰃰  Calculator";
+    }
 }
-/* ---- Mainbox ---- */
-mainbox {
-  children: [ "entry", "message" ];
-  height: inherit;
-  spacing:var(spacing);
-  border:2px;
-  text-color:var(text-color);
-  backgrund-color:var(backgrund-color);
-  border-color:var(border-color);
-  padding:15px;
-  border-radius:var(border-radius);
+
+/* ---- Palette ---- */
+* {
+    calc-bg:         #10141c;
+    calc-panel:      #1b222d;
+    calc-result-bg:  #202a34;
+    calc-fg:         #e6e8eb;
+    calc-muted:      #84909e;
+    calc-accent:     #d99b52;
+    calc-border:     #363f4c;
+
+    background-color: transparent;
+    text-color: @calc-fg;
 }
 
 /* ---- Window ---- */
 window {
-  width: 30%;
-  height: inherit;
+    width: 560px;
+    border: 1px;
+    border-color: @calc-border;
+    border-radius: 16px;
+    location: center;
+    background-color: @calc-bg;
 }
 
-/* ---- Entry ---- */
+/* ---- Calculator layout ---- */
+mainbox {
+    orientation: vertical;
+    children: [ "inputbar", "message", "listview" ];
+    spacing: 12px;
+    padding: 18px;
+    background-color: @calc-bg;
+}
+
+inputbar {
+    children: [ "prompt", "entry" ];
+    orientation: horizontal;
+    spacing: 12px;
+    padding: 14px 16px;
+    border: 1px;
+    border-color: @calc-border;
+    border-radius: 11px;
+    background-color: @calc-panel;
+}
+
+prompt {
+    text-color: @calc-accent;
+    font: "JetBrainsMono Nerd Font 12";
+    vertical-align: 0.5;
+}
+
 entry {
-  expand: true;
-  placeholder: "  Calculate";
-  padding: 2px;
+    expand: true;
+    cursor: text;
+    placeholder: "Type an expression…";
+    placeholder-color: @calc-muted;
+    text-color: @calc-fg;
+    font: "JetBrainsMono Nerd Font 11";
+    background-color: transparent;
 }
 
-// listview {enable: true;}
+message {
+    padding: 12px 14px;
+    border: 1px;
+    border-color: @calc-border;
+    border-radius: 10px;
+    background-color: @calc-result-bg;
+}
+
+textbox {
+    padding: 2px;
+    text-color: @calc-fg;
+    font: "JetBrainsMono Nerd Font 11";
+    background-color: transparent;
+}
+
+listview {
+    columns: 1;
+    spacing: 6px;
+    dynamic: true;
+    scrollbar: false;
+    fixed-height: false;
+    background-color: transparent;
+}
+
+element {
+    padding: 8px 10px;
+    border-radius: 8px;
+    background-color: transparent;
+}
+
+element normal.normal {
+    text-color: @calc-muted;
+    background-color: transparent;
+}
+
+element selected.normal {
+    text-color: @calc-fg;
+    background-color: @calc-panel;
+}
