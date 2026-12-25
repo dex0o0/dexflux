@@ -45,14 +45,13 @@ USAGE
 
 json_quote() {
   local value="$1"
-  value="${value//\\/\\\\}"
-  value="${value//\"/\\"}"
-  value="${value//$'\n'/\n}"
-  value="${value//$'\r'/\\r}"
-  value="${value//$'\t'/\\t}"
+  value=${value//\\/\\\\}
+  value=${value//\"/\\\"}
+  value=${value//$'\n'/\\n}
+  value=${value//$'\r'/\\r}
+  value=${value//$'\t'/\\t}
   printf '"%s"' "$value"
 }
-
 die() {
   if (( JSON_OUTPUT )); then
     printf '{"schema_version":1,"ok":false,"error":'
