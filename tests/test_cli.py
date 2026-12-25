@@ -19,7 +19,9 @@ class DexFluxCliTests(unittest.TestCase):
         env["XDG_CACHE_HOME"] = str(home / "xdg" / "cache")
         return env
 
-    def run_cli(self, env: dict[str, str], *args: str) -> subprocess.CompletedProcess[str]:
+    def run_cli(
+        self, env: dict[str, str], *args: str
+    ) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             ["bash", str(INSTALLER), *args],
             cwd=ROOT,
@@ -100,7 +102,9 @@ class DexFluxCliTests(unittest.TestCase):
             self.assertEqual(doctor.returncode, 0, doctor.stderr)
             report = json.loads(doctor.stdout)
             self.assertTrue(report["ok"])
-            data_check = next(item for item in report["checks"] if item["name"] == "XDG_data")
+            data_check = next(
+                item for item in report["checks"] if item["name"] == "XDG_data"
+            )
             self.assertEqual(data_check["path"], str(home / ".local" / "share"))
 
     def test_user_config_is_validated_and_reported(self):
@@ -121,7 +125,9 @@ class DexFluxCliTests(unittest.TestCase):
             self.assertNotEqual(bad.returncode, 0)
             report = json.loads(bad.stdout)
             self.assertFalse(report["ok"])
-            config_check = next(item for item in report["checks"] if item["name"] == "user_config")
+            config_check = next(
+                item for item in report["checks"] if item["name"] == "user_config"
+            )
             self.assertFalse(config_check["ok"])
 
     def test_modified_module_requires_force_to_uninstall_and_can_be_restored(self):
@@ -131,7 +137,9 @@ class DexFluxCliTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="dexflux-uninstall-") as temporary:
             home = Path(temporary)
             env = self.make_environment(home)
-            module_path = Path(env["XDG_DATA_HOME"]) / "dexflux" / "modules" / "personal-scripts"
+            module_path = (
+                Path(env["XDG_DATA_HOME"]) / "dexflux" / "modules" / "personal-scripts"
+            )
             edited_file = module_path / "UserScripts" / "notes-ai"
 
             install = self.run_cli(env, "install", "--module", "personal-scripts")
@@ -143,7 +151,9 @@ class DexFluxCliTests(unittest.TestCase):
             self.assertNotEqual(refused.returncode, 0)
             self.assertTrue(module_path.is_dir())
 
-            removed = self.run_cli(env, "uninstall", "--module", "personal-scripts", "--force")
+            removed = self.run_cli(
+                env, "uninstall", "--module", "personal-scripts", "--force"
+            )
             self.assertEqual(removed.returncode, 0, removed.stderr)
             self.assertFalse(module_path.exists())
 
@@ -155,7 +165,9 @@ class DexFluxCliTests(unittest.TestCase):
             doctor = self.run_cli(env, "doctor", "--json")
             self.assertEqual(doctor.returncode, 0, doctor.stderr)
             report = json.loads(doctor.stdout)
-            personal = next(item for item in report["modules"] if item["name"] == "personal-scripts")
+            personal = next(
+                item for item in report["modules"] if item["name"] == "personal-scripts"
+            )
             self.assertEqual(personal["integrity"], "clean")
 
 
