@@ -299,6 +299,7 @@ mkdir -p \
   "$HOME/.local/bin" \
   "$HOME/.local/state/dexflux/wallpaper" \
   "$HOME/.local/share/dexflux/modules/quickshell/quickshell"
+: > "$CONFIG_ROOT/quickshell/shell.qml"
 : > "$CONFIG_ROOT/hypr/hyprland.lua"
 : > "$CONFIG_ROOT/rofi/config.rasi"
 : > "$CONFIG_ROOT/rofi/remind.rasi"
