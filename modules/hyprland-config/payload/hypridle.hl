@@ -1,0 +1,35 @@
+# /* ---- 💫 https://github.com/JaKooLit 💫 ---- */  #
+# Hypridle 
+# Fixed for NVIDIA and prevent freezing during idle-suspend
+
+$iDIR="$HOME/.config/swaync/images/ja.png"
+
+general {
+    lock_cmd = pidof hyprlock || hyprlock 
+    before_sleep_cmd = loginctl lock-session   
+    after_sleep_cmd = hyprctl dispatch dpms on 
+    ignore_dbus_inhibit = false              
+}
+
+listener {
+    timeout = 540                      # 9 min
+    on-timeout = notify-send -i $iDIR "You are idle!" 
+    on-resume = notify-send -i $iDIR "Oh! you're Back" "Hello !!!"  
+}
+
+listener {
+    timeout = 600                      # 10 min
+    on-timeout = loginctl lock-session 
+}
+
+listener {
+     timeout = 660                            # 11 min
+     on-timeout = hyprctl dispatch dpms off  
+     on-resume = hyprctl dispatch dpms on    
+}
+
+listener {
+   timeout = 1200                            # 20 min
+   on-timeout = systemctl suspend 
+   on-resume = notify-send -i $iDIR "Oh! you're back" "Hello !!!"  
+}

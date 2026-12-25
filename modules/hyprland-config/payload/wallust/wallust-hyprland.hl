@@ -1,0 +1,21 @@
+# /* ---- 💫 https://github.com/JaKooLit 💫 ---- */  
+# /* wallust template - colors-hyprland */ 
+
+$background = rgb(212121)
+$foreground = rgb(F3F3F3)
+$color0 = rgb(474747)
+$color1 = rgb(222222)
+$color2 = rgb(4B4B4B)
+$color3 = rgb(4E4E4E)
+$color4 = rgb(626262)
+$color5 = rgb(7A7A7A)
+$color6 = rgb(A6A6A6)
+$color7 = rgb(E6E6E6)
+$color8 = rgb(A1A1A1)
+$color9 = rgb(2D2D2D)
+$color10 = rgb(646464)
+$color11 = rgb(676867)
+$color12 = rgb(838383)
+$color13 = rgb(A2A2A2)
+$color14 = rgb(DDDDDD)
+$color15 = rgb(E6E6E6)

@@ -1,0 +1,81 @@
+Monitor_Profiles/default.hl|0644
+Monitor_Profiles/default.lua|0644
+UserConfigs/01-UserDefaults.hl|0644
+UserConfigs/ENVariables.hl|0644
+UserConfigs/LaptopDisplay.hl|0644
+UserConfigs/LaptopDisplay.lua|0644
+UserConfigs/Laptops.hl|0644
+UserConfigs/Startup_Apps.hl|0644
+UserConfigs/UserAnimations.hl|0644
+UserConfigs/UserDecorations.hl|0644
+UserConfigs/UserKeybinds.hl|0644
+UserConfigs/UserSettings.hl|0644
+UserConfigs/WindowRules-old.hl|0644
+UserConfigs/WindowRules.hl|0644
+UserConfigs/env-variables.lua|0644
+UserConfigs/laptops.lua|0644
+UserConfigs/startup-apps.lua|0644
+UserConfigs/user-animations.lua|0644
+UserConfigs/user-decorations.lua|0644
+UserConfigs/user-defaults.lua|0644
+UserConfigs/user-keybinds.lua|0644
+UserConfigs/user-settings.lua|0644
+UserConfigs/window-rules.lua|0644
+UserConfigs/workspace-rules.lua|0644
+animations/00-default.hl|0644
+animations/00-default.lua|0644
+animations/01-default - v2.hl|0644
+animations/01-default - v2.lua|0644
+animations/03- Disable Animation.hl|0644
+animations/03- Disable Animation.lua|0644
+animations/END-4.hl|0644
+animations/END-4.lua|0644
+animations/HYDE - Vertical.hl|0644
+animations/HYDE - Vertical.lua|0644
+animations/HYDE - default.hl|0644
+animations/HYDE - default.lua|0644
+animations/HYDE - minimal-1.hl|0644
+animations/HYDE - minimal-1.lua|0644
+animations/HYDE - minimal-2.hl|0644
+animations/HYDE - minimal-2.lua|0644
+animations/HYDE - optimized.hl|0644
+animations/HYDE - optimized.lua|0644
+animations/ML4W - classic.hl|0644
+animations/ML4W - classic.lua|0644
+animations/ML4W - dynamic.hl|0644
+animations/ML4W - dynamic.lua|0644
+animations/ML4W - fast.hl|0644
+animations/ML4W - fast.lua|0644
+animations/ML4W - high.hl|0644
+animations/ML4W - high.lua|0644
+animations/ML4W - moving.hl|0644
+animations/ML4W - moving.lua|0644
+animations/ML4W - standard.hl|0644
+animations/ML4W - standard.lua|0644
+animations/Mahaveer - me-1.hl|0644
+animations/Mahaveer - me-1.lua|0644
+animations/Mahaveer - me-2.hl|0644
+animations/Mahaveer - me-2.lua|0644
+application-style.conf|0644
+application-style.hl|0644
+configs/Keybinds.hl|0644
+configs/keybinds.lua|0644
+hyprflux-colors.lua|0644
+hyprflux-colors/hyprflux-colors.conf|0644
+hypridle.conf|0644
+hypridle.hl|0644
+hyprland.hl|0644
+hyprland.lua|0644
+hyprlock-1080p.conf|0644
+hyprlock-1080p.hl|0644
+hyprlock.conf|0644
+hyprlock.hl|0644
+hyprpaper.hl|0644
+monitors.conf|0644
+monitors.hl|0644
+monitors.lua|0644
+wallust/wallust-hyprland.conf|0644
+wallust/wallust-hyprland.hl|0644
+workspaces.conf|0644
+workspaces.hl|0644
+workspaces.lua|0644
