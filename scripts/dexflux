@@ -277,10 +277,6 @@ install_module() {
   source="$ROOT/modules/$name"
   destination="$MODULE_ROOT/$name"
 
-  if [[ -d "$destination" && ! -L "$destination" ]]; then
-    old_hash="$(module_hash "$name")" || die "could not inspect the previous module"
-  fi
-
   if [[ "$dry_run" == 1 ]]; then
     info "would install $name into $destination"
     while IFS= read -r line || [[ -n "$line" ]]; do
@@ -301,6 +297,9 @@ install_module() {
     die "refusing to install through a symlink"
   [[ ! -e "$destination" || -d "$destination" ]] ||
     die "existing module path is not a directory: $destination"
+  if [[ -d "$destination" ]]; then
+    old_hash="$(module_hash "$name")" || die "could not inspect the previous module"
+  fi
 
   stage="$(mktemp -d "$MODULE_ROOT/.stage.XXXXXX")"
   while IFS= read -r line || [[ -n "$line" ]]; do
@@ -410,7 +409,7 @@ restore_backup() {
   expected="${remainder#*|}"
   [[ "$expected" != *"|"* ]] || die "invalid backup metadata"
 
-  [[ "$kind" == replace || "$kind" == create ]] || die "invalid backup action"
+  [[ "$kind" == replace || "$kind" == create || "$kind" == remove ]] || die "invalid backup action"
   [[ "$name" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "invalid module name in backup"
   [[ "$expected" =~ ^[a-f0-9]{64}$ ]] || die "invalid module hash in backup"
 
@@ -419,7 +418,7 @@ restore_backup() {
   [[ ! -e "$destination" || -d "$destination" ]] ||
     die "restore destination exists but is not a directory"
 
-  if [[ "$kind" == replace ]]; then
+  if [[ "$kind" == replace || "$kind" == remove ]]; then
     [[ -d "$backup/previous" && ! -L "$backup/previous" ]] ||
       die "previous module backup is missing or is a symlink"
   elif [[ -e "$backup/previous" || -L "$backup/previous" ]]; then
@@ -450,7 +449,7 @@ restore_backup() {
     moved_current=1
   fi
 
-  if [[ "$kind" == replace ]]; then
+  if [[ "$kind" == replace || "$kind" == remove ]]; then
     if ! mv -- "$backup/previous" "$destination"; then
       if (( moved_current )); then
         mv -- "$displaced" "$destination" ||
@@ -490,7 +489,63 @@ restore_backup() {
     rm -rf -- "$displaced" || warn "restored successfully, but old installed files remain in $displaced"
   fi
 
+  if [[ -d "$destination" && ! -L "$destination" ]]; then
+    local restored_hash
+    restored_hash="$(module_hash "$name")" || restored_hash=""
+    if [[ -n "$restored_hash" ]]; then
+      write_installed_state "$name" "$restored_hash" || warn "restored $name, but installed-state metadata could not be updated"
+    else
+      clear_installed_state "$name" || true
+      warn "restored $name, but its integrity hash could not be calculated"
+    fi
+  else
+    clear_installed_state "$name" || warn "restored backup, but stale integrity metadata remains"
+  fi
+
   info "restored $name from $backup_id"
+}
+
+uninstall_module() {
+  local name="$1" force="$2" dry_run="$3"
+  local destination backup hash
+
+  (( EUID != 0 )) || die "refusing to uninstall as root; run this from your desktop user"
+  [[ "$name" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "invalid module name: $name"
+  acquire_lock
+  destination="$MODULE_ROOT/$name"
+  [[ -d "$destination" && ! -L "$destination" ]] ||
+    die "installed module not found or is a symlink: $name"
+  hash="$(module_hash "$name")" || die "could not inspect installed module"
+
+  read_installed_state "$name"
+  if [[ "$STATE_STATUS" != valid ]]; then
+    (( force )) || die "installed state for $name is missing or invalid; use --force to uninstall while preserving a backup"
+    warn "no valid installed-state record for $name; preserving it because --force was specified"
+  elif [[ "$STATE_HASH" != "$hash" ]]; then
+    (( force )) || die "installed module $name was modified; inspect it or use --force"
+    warn "installed module $name was modified; the full directory will be kept in the backup"
+  fi
+
+  if [[ "$dry_run" == 1 ]]; then
+    info "would uninstall $name and preserve it in a restorable backup"
+    return 0
+  fi
+
+  backup="$(mktemp -d "$BACKUP_ROOT/$(date +%Y%m%d-%H%M%S)-XXXXXX")" ||
+    die "could not create uninstall backup"
+  if ! mv -- "$destination" "$backup/previous"; then
+    rm -rf -- "$backup"
+    die "could not move installed module into its backup"
+  fi
+  if ! printf 'remove|%s|%s\n' "$name" "$hash" > "$backup/.manifest.tmp" ||
+    ! mv -- "$backup/.manifest.tmp" "$backup/manifest.tsv"; then
+    mv -- "$backup/previous" "$destination" ||
+      warn "could not roll back uninstall; recovery data remains at $backup/previous"
+    die "could not write uninstall backup metadata"
+  fi
+  clear_installed_state "$name" || warn "uninstalled module, but stale integrity metadata remains"
+  info "uninstalled $name"
+  info "restore with: ./install.sh restore $(basename -- "$backup")"
 }
 
 action="help"
