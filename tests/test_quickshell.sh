@@ -10,6 +10,10 @@ export HOME="$TEMP/home"
 export XDG_CONFIG_HOME="$TEMP/config"
 mkdir -p "$HOME" "$XDG_CONFIG_HOME"
 
+RELATIVE_XDG="$(XDG_CONFIG_HOME=relative-config bash "$SCRIPT" link --dry-run)"
+[[ "$RELATIVE_XDG" == *"$HOME/.config/quickshell/dexflux"* ]]
+[[ ! -e "$HOME/relative-config" ]]
+
 DRY_RUN="$(bash "$SCRIPT" link --dry-run)"
 [[ "$DRY_RUN" == *"would create $XDG_CONFIG_HOME/quickshell/dexflux"* ]]
 [[ ! -e "$XDG_CONFIG_HOME/quickshell" ]]
