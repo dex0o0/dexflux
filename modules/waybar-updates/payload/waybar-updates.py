@@ -63,7 +63,10 @@ def cache_directory() -> Path:
     override = os.environ.get("DEXFLUX_CACHE_DIR")
     if override:
         return Path(override).expanduser()
-    base = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")).expanduser()
+    override = os.environ.get("XDG_CACHE_HOME")
+    base = Path(override).expanduser() if override else Path.home() / ".cache"
+    if not base.is_absolute():
+        base = Path.home() / ".cache"
     return base / "dexflux"
 
 
