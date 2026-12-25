@@ -23,7 +23,7 @@ jobs:
       image: archlinux:base
     steps:
       - name: Install test dependencies and Git
-        run: pacman -Syu --noconfirm --needed git python coreutils findutils util-linux binutils shadow
+        run: pacman -Syu --noconfirm --needed git python coreutils findutils util-linux binutils shadow diffutils
       - uses: actions/checkout@v4
       - name: Run test suite on Arch Linux as an unprivileged user
         run: |
