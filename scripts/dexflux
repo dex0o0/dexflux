@@ -138,10 +138,11 @@ validate_manifest_path() {
   local path="$1" segment
   local -a segments=()
 
-  [[ "$path" =~ ^([A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+$ ]] || return 1
+  [[ -n "$path" && "$path" != /* && "$path" != *"|"* &&
+    ! "$path" == *[[:cntrl:]]* ]] || return 1
   IFS='/' read -r -a segments <<< "$path"
   for segment in "${segments[@]}"; do
-    [[ "$segment" != "." && "$segment" != ".." ]] || return 1
+    [[ -n "$segment" && "$segment" != "." && "$segment" != ".." ]] || return 1
   done
 }
 
