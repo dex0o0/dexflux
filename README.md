@@ -26,8 +26,8 @@ Implemented opt-in modules (9):
   (Rofi Search, Brightness Control, and Remind).
 - **remind-rofi** — optional Rofi front-end for the separately built Remind CLI.
 - **sleep-manager** — policy-aware Suspend/Hibernate request helper.
-- **wallpaper-sync** — version-independent Awww cache discovery and a stable
-  user-local wallpaper path, with explicit optional Wallust refresh.
+- **wallpaper-sync** — version-independent Awww discovery, a stable user-local
+  wallpaper path, a multi-monitor provider, and isolated optional Wallust palettes.
 - **waybar-updates** — read-only official repository update status for Waybar.
 
 All nine modules are opt-in. The merged baseline includes the initial foundation, installer hardening,
@@ -130,12 +130,14 @@ is not enabled unless explicitly requested with `--enable-service`.
 
 ## Wallpaper integration
 
-The `wallpaper-sync` module reads the currently focused monitor's Awww cache,
-detects the cache version from the directory layout, and publishes a stable
-symlink under `$XDG_STATE_HOME/dexflux/wallpaper/current` (default:
-`~/.local/state/dexflux/wallpaper/current`). Wallust refresh is
-available only through the explicit `--wallust` option. It does not change the
-wallpaper, modify startup behavior, or rewrite Rofi/Hyprland configuration.
+The `wallpaper-sync` module reads Awww's public JSON provider for per-monitor
+wallpaper information and retains the legacy focused-monitor cache symlink
+under `$XDG_STATE_HOME/dexflux/wallpaper/current` (default:
+`~/.local/state/dexflux/wallpaper/current`). Its palette helper can generate
+separate Wallust palettes under the user cache without reading or modifying
+the user's Wallust config, templates, or hooks. The legacy `--wallust` option
+remains explicit. Neither helper changes the wallpaper, startup behavior, or
+Rofi/Hyprland configuration.
 
 ~~~bash
 ./install.sh install --module wallpaper-sync
@@ -219,10 +221,10 @@ MODULE_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/dexflux/modules"
 The helper creates a named config link at ~/.config/quickshell/dexflux and
 copies a starter settings file to ~/.config/dexflux/quickshell/config.json only
 when that file is absent. User settings and generated state are outside the
-install tree. The visualizer reads the existing generated qml_color.json
-palette when present; the generated file and personal assets are not bundled.
-Per-monitor wallpaper palettes remain a follow-up to the multi-monitor
-Wallpaper Provider. See the [Quickshell module guide](modules/quickshell/README.md)
+install tree. The visualizer reads an independent palette for each display, generated from
+that monitor's active wallpaper by the optional Wallust integration. Palette
+files are cached outside the installed module tree; the global
+`qml_color.json` remains reserved for the separate MaterialThemeLoader. See the [Quickshell module guide](modules/quickshell/README.md)
 for dependencies, optional integrations, IPC, license notices, and safe unlinking.
 ## Rofi configuration
 
