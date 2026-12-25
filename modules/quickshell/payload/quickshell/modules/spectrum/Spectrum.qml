@@ -8,20 +8,6 @@ Scope {
     id: root
     property bool enabled: true
     property var levels: Array(64).fill(0)
-    property color primaryColor: "#CBA6F7"
-    property color secondaryColor: "#E5B6F2"
-
-    function spectrumColor(index) {
-        const center = 31.5
-        const distance = Math.abs(index - center) / center
-        const t = Math.pow(distance, 1.35)
-        return Qt.rgba(
-            secondaryColor.r + (primaryColor.r - secondaryColor.r) * t,
-            secondaryColor.g + (primaryColor.g - secondaryColor.g) * t,
-            secondaryColor.b + (primaryColor.b - secondaryColor.b) * t,
-            1.0
-        )
-    }
 
     IpcHandler {
         target: "spectrum"
@@ -30,24 +16,23 @@ Scope {
         function disable(): void { root.enabled = false }
     }
 
-    FileView {
-        id: wallustColors
-        path: Qt.resolvedUrl(Directories.generatedMaterialThemePath)
-        watchChanges: true
-        onFileChanged: reload()
-        onLoadFailed: error => console.warn("SPECTRUM: optional palette unavailable:", error)
-        onLoaded: {
-            try {
-                const palette = JSON.parse(text())
-                if (/^#[0-9a-fA-F]{6}$/.test(palette.accentPrimary ?? ""))
-                    root.primaryColor = palette.accentPrimary
-                if (/^#[0-9a-fA-F]{6}$/.test(palette.spectrumSecondary ?? ""))
-                    root.secondaryColor = palette.spectrumSecondary
-                else
-                    root.secondaryColor = root.primaryColor
-            } catch (error) {
-                console.error("SPECTRUM: invalid palette JSON:", error)
-            }
+    // Poll the read-only Awww provider. The helper regenerates a monitor palette
+    // only when that monitor's wallpaper path or file metadata changes.
+    Process {
+        id: paletteRefresh
+        command: ["python3", Directories.wallpaperPaletteScriptPath, "--refresh"]
+        running: root.enabled
+        stdout: SplitParser { onRead: data => console.info("WALLPAPER PALETTE:", data) }
+        stderr: SplitParser { onRead: data => console.warn("WALLPAPER PALETTE:", data) }
+    }
+
+    Timer {
+        interval: 5000
+        repeat: true
+        running: root.enabled
+        onTriggered: {
+            if (!paletteRefresh.running)
+                paletteRefresh.running = true
         }
     }
 
@@ -68,14 +53,72 @@ Scope {
     Variants {
         model: root.enabled ? Quickshell.screens : []
         PanelWindow {
+            id: screenPanel
             required property var modelData
             screen: modelData
+            readonly property string monitorName: modelData.name
+            property color primaryColor: "#CBA6F7"
+            property color secondaryColor: "#E5B6F2"
+
+            function resetPalette() {
+                primaryColor = "#CBA6F7"
+                secondaryColor = "#E5B6F2"
+            }
+
+            function applyPalette(contents) {
+                try {
+                    const palette = JSON.parse(contents)
+                    if (palette.monitor !== monitorName ||
+                        !/^#[0-9a-fA-F]{6}$/.test(palette.accentPrimary ?? "") ||
+                        !/^#[0-9a-fA-F]{6}$/.test(palette.spectrumSecondary ?? "")) {
+                        resetPalette()
+                        return
+                    }
+                    primaryColor = palette.accentPrimary
+                    secondaryColor = palette.spectrumSecondary
+                } catch (error) {
+                    console.warn("SPECTRUM: invalid monitor palette for", monitorName, error)
+                    resetPalette()
+                }
+            }
+
+            function spectrumColor(index) {
+                const center = 31.5
+                const distance = Math.abs(index - center) / center
+                const t = Math.pow(distance, 1.35)
+                return Qt.rgba(
+                    secondaryColor.r + (primaryColor.r - secondaryColor.r) * t,
+                    secondaryColor.g + (primaryColor.g - secondaryColor.g) * t,
+                    secondaryColor.b + (primaryColor.b - secondaryColor.b) * t,
+                    1.0
+                )
+            }
+
             implicitHeight: 150
             color: "transparent"
             WlrLayershell.namespace: "quickshell:spectrum"
             WlrLayershell.layer: WlrLayer.Background
             anchors { left: true; right: true; bottom: true }
             exclusionMode: ExclusionMode.Ignore
+
+            FileView {
+                id: monitorPalette
+                path: Qt.resolvedUrl(Directories.monitorPalettePath(screenPanel.monitorName))
+                watchChanges: true
+                onFileChanged: reload()
+                onLoaded: screenPanel.applyPalette(text())
+                onLoadFailed: error => {
+                    screenPanel.resetPalette()
+                    console.info("SPECTRUM: using fallback palette for", screenPanel.monitorName, error)
+                }
+            }
+
+            Timer {
+                interval: 5000
+                repeat: true
+                running: true
+                onTriggered: monitorPalette.reload()
+            }
 
             Item {
                 anchors.fill: parent
@@ -116,7 +159,7 @@ Scope {
                                 height: Math.max(3, 3 + Math.sqrt((root.levels[index] || 0) / 1000) * 117)
                                 anchors.bottom: parent.bottom
                                 radius: width / 2
-                                color: root.spectrumColor(index)
+                                color: screenPanel.spectrumColor(index)
                                 Behavior on height {
                                     NumberAnimation { duration: 90; easing.type: Easing.OutCubic }
                                 }

@@ -7,7 +7,7 @@ existing default Quickshell configuration.
 
 ## Install and enable
 
-```bash
+~~~bash
 ./install.sh check quickshell
 ./install.sh install --module quickshell --dry-run
 ./install.sh install --module quickshell
@@ -15,7 +15,7 @@ existing default Quickshell configuration.
 ~/.local/share/dexflux/modules/quickshell/quickshell.sh link --dry-run
 ~/.local/share/dexflux/modules/quickshell/quickshell.sh link
 ~/.local/share/dexflux/modules/quickshell/quickshell.sh launch
-```
+~~~
 
 The link helper creates only:
 
@@ -25,18 +25,18 @@ It points to DexFlux's installed Quickshell payload. If that path already
 contains a file, directory, or unrelated symlink, the helper refuses to replace
 it. It also copies the starter config, without overwriting an existing file,
 to `$XDG_CONFIG_HOME/dexflux/quickshell/config.json`. This writable settings
-file and the generated `qml_color.json` palette are deliberately kept outside
-the installed module tree so user changes survive module updates.
+file and generated palette files are deliberately kept outside the installed
+module tree so user changes survive module updates.
 
 The helper never rewrites the default Quickshell configuration. Remove only
 the DexFlux-owned link with:
 
-```bash
+~~~bash
 ~/.local/share/dexflux/modules/quickshell/quickshell.sh unlink --dry-run
 ~/.local/share/dexflux/modules/quickshell/quickshell.sh unlink
-```
+~~~
 
-Unlinking does not delete user settings, generated palette files, or clipboard
+Unlinking does not delete user settings, generated palettes, or clipboard
 cache data. Use `status` to inspect the link without changing anything.
 
 ## Features and keybinds
@@ -45,6 +45,14 @@ cache data. Use `status` to inspect the link without changing anything.
 - The spectrum visualizer registers the Quickshell IPC target `spectrum` and a
   `toggle()` function. The existing Hyprland shortcut can call it with
   `qs ipc call spectrum toggle`; DexFlux does not install or change keybinds.
+- The visualizer is instantiated per display. Each instance reads a palette
+  named for its own monitor, so displays can use different wallpaper colors.
+- A small background refresh process checks the read-only Awww provider every
+  five seconds. Wallust is invoked only when a monitor's wallpaper changes.
+  File watching applies newly generated palettes live without restarting
+  Quickshell.
+- If Wallust is unavailable, a wallpaper is missing, or extraction fails, the
+  visualizer uses its built-in fallback colors.
 - Existing overview shortcuts are registered as Quickshell global shortcuts.
   Bind them through the user's existing Hyprland configuration if they are to
   be used. No keybinds are installed automatically.
@@ -57,6 +65,8 @@ cache data. Use `status` to inspect the link without changing anything.
 Required by the included shell configuration: Quickshell (`qs`), Hyprland
 (`hyprctl`), `jq`, and `cava`. The CAVA configuration is bundled at
 `modules/spectrum/cava.conf`; it does not depend on a personal CAVA config file.
+Per-monitor wallpaper colors additionally use the optional `wallust` command
+from the `wallpaper-sync` module; it is not installed automatically.
 
 Optional integrations used only when their features are invoked:
 
@@ -82,13 +92,17 @@ DexFlux does not ship or install one.
 
 The writable runtime config is
 `$XDG_CONFIG_HOME/dexflux/quickshell/config.json` (normally
-`~/.config/dexflux/quickshell/config.json`). Edit `apps.terminal`, `apps.shell`,
-and the `search` options there. The helper copies the starter config only when
-no user config exists.
+`~/.config/dexflux/quickshell/config.json`). Edit `apps.terminal`,
+`apps.shell`, and the `search` options there. The helper copies the starter
+config only when no user config exists.
 
-`qml_color.json` is intentionally not shipped: it is generated theme state.
-The visualizer and MaterialThemeLoader use built-in fallback colors when no
-palette file exists. The module only reads the file and never rewrites it.
+Per-monitor palette files are generated under
+`$XDG_CACHE_HOME/dexflux/wallpaper-palettes/` (normally
+`~/.cache/dexflux/wallpaper-palettes/`). Quickshell reads them independently
+for each screen and watches for updates. The existing global
+`~/.config/quickshell/qml_color.json` remains available to the separate
+MaterialThemeLoader; the spectrum visualizer no longer uses it as a shared
+palette source.
 
 Clipboard image previews are cached under
 `$XDG_CACHE_HOME/dexflux/quickshell/cliphist`.
@@ -105,13 +119,6 @@ Clipboard image previews are cached under
 - No systemd services, Hyprland binds, startup entries, themes, or other user
   configuration are installed automatically.
 - No command-line dependencies are automatically installed.
-
-## Palette limitation
-
-The included spectrum currently reads one generated palette file shared by all
-screens. The visualizer is instantiated per display, but per-monitor wallpaper
-palette selection is a separate follow-up that depends on the multi-monitor
-Wallpaper Provider work in DexFlux Phase 2.
 
 ## Third-party code
 

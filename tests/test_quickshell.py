@@ -109,7 +109,16 @@ if (results[0].score <= 0 || results[0].indexes.length === 0) process.exit(2);
         source = (QML / "modules/common/Directories.qml").read_text()
         self.assertIn("config}/dexflux/quickshell", source)
         self.assertIn("config}/quickshell/qml_color.json", source)
+        self.assertIn("gen_cache}/dexflux/wallpaper-palettes", source)
+        self.assertIn("gen_data}/dexflux/modules/wallpaper-sync/wallpaper-palette.py", source)
         self.assertFalse(any(p.name == "qml_color.json" for p in QML.rglob("*")))
+
+    def test_spectrum_uses_palette_for_each_screen(self):
+        source = (QML / "modules/spectrum/Spectrum.qml").read_text()
+        self.assertIn("Directories.monitorPalettePath(screenPanel.monitorName)", source)
+        self.assertIn("color: screenPanel.spectrumColor(index)", source)
+        self.assertIn("wallpaperPaletteScriptPath", (QML / "modules/common/Directories.qml").read_text())
+        self.assertNotIn("wallustColors", source)
 
 
 if __name__ == "__main__":
