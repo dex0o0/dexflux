@@ -284,6 +284,10 @@ bash "$ROOT/install.sh" restore "$RESTORE_BACKUP_ID"
 [[ "$(cat "$TARGET")" == "another original" ]]
 
 
+# The installer fixture intentionally has a malformed manifest at this point.
+# Remove it before doctor scans the repository's module manifests.
+rm -rf -- "$FIXTURE"
+
 # Doctor separates DexFlux-managed module packages from existing desktop integrations.
 unset XDG_DATA_HOME XDG_STATE_HOME XDG_CONFIG_HOME XDG_CACHE_HOME
 CONFIG_ROOT="$HOME/.config"
@@ -310,8 +314,7 @@ QUICKSHELL_HASH="$(tar -C "$HOME/.local/share/dexflux/modules" -cf - quickshell 
 printf 'v1|quickshell|%s\n' "$QUICKSHELL_HASH" > "$HOME/.local/state/dexflux/installed/quickshell.tsv"
 
 BEFORE_DOCTOR="$(sha256sum "$CONFIG_ROOT/hypr/hyprland.lua" "$CONFIG_ROOT/rofi/config.rasi" "$CONFIG_ROOT/waybar/config.jsonc")"
-bash -x "$ROOT/scripts/dexflux" doctor --json > "$TEMP/doctor.json" 2> "$TEMP/doctor.trace" || true
-tail -n 100 "$TEMP/doctor.trace" >&2
+bash "$ROOT/scripts/dexflux" doctor --json > "$TEMP/doctor.json" || true
 AFTER_DOCTOR="$(sha256sum "$CONFIG_ROOT/hypr/hyprland.lua" "$CONFIG_ROOT/rofi/config.rasi" "$CONFIG_ROOT/waybar/config.jsonc")"
 [[ "$BEFORE_DOCTOR" == "$AFTER_DOCTOR" ]]
 python3 - "$TEMP/doctor.json" <<'PY'
@@ -345,8 +348,7 @@ PY
 rm "$CONFIG_ROOT/quickshell/dexflux"
 mkdir -p "$TEMP/other-quickshell"
 ln -s "$TEMP/other-quickshell" "$CONFIG_ROOT/quickshell/dexflux"
-bash -x "$ROOT/scripts/dexflux" doctor --json > "$TEMP/doctor.json" 2> "$TEMP/doctor.trace" || true
-tail -n 100 "$TEMP/doctor.trace" >&2
+bash "$ROOT/scripts/dexflux" doctor --json > "$TEMP/doctor.json" || true
 python3 - "$TEMP/doctor.json" "$CONFIG_ROOT/quickshell/dexflux" <<'PY'
 import json
 import sys
@@ -360,8 +362,7 @@ PY
 
 # Missing optional desktop configuration is a valid, reportable state too.
 mkdir -p "$TEMP/empty-config"
-XDG_CONFIG_HOME="$TEMP/empty-config" bash -x "$ROOT/scripts/dexflux" doctor --json > "$TEMP/doctor-empty.json" 2> "$TEMP/doctor-empty.trace" || true
-tail -n 100 "$TEMP/doctor-empty.trace" >&2
+XDG_CONFIG_HOME="$TEMP/empty-config" bash "$ROOT/scripts/dexflux" doctor --json > "$TEMP/doctor-empty.json" || true
 python3 - "$TEMP/doctor-empty.json" <<'PY'
 import json
 import sys
