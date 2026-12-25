@@ -90,10 +90,10 @@ DexFlux is an enhancement layer, not a distribution installer or a replacement f
 
 ### Quickshell Visualizer integration
 
-- [ ] Locate and inspect the existing Quickshell visualizer source before changing it.
+- [x] Locate and inspect the existing Quickshell visualizer source before changing it.
 - [ ] Identify the monitor hosting the visualizer and request that monitor's palette.
 - [ ] Update the visualizer colors when its monitor's wallpaper changes or when the visualizer moves to another monitor.
-- [ ] Preserve the existing `Super + Shift + V` interaction; do not replace the user's keybind.
+- [x] Preserve the existing `Super + Shift + V` interaction; the module exposes the `spectrum` IPC toggle and does not install or replace the user's bind.
 - [ ] Test independent palettes on internal and external displays and verify graceful fallback behavior.
 
 **Phase exit criteria:** the visualizer uses the wallpaper palette of its own display, not a machine-wide or single-wallpaper palette.
@@ -178,9 +178,10 @@ Tasks:
 ## Phase 6 — Integration, Documentation & Stable Release
 
 - [x] Port the active personal script collection into an opt-in module; keep backup files, ELF binaries, live keybinds, and private configuration out of the migration.
+- [x] Package the supplied Quickshell overview/search and CAVA spectrum as an opt-in named configuration. Per-monitor palettes remain a Phase 2 follow-up.
 - [ ] Add optional Rofi front-ends for interactive tasks; keep the CLI usable without Rofi.
 - [ ] Add Waybar modules only where they provide useful at-a-glance state.
-- [ ] Expose documented Quickshell integration points where appropriate.
+- [x] Expose documented Quickshell integration points where appropriate through the optional module and its IPC target.
 - [ ] Publish English and Persian documentation.
 - [ ] Provide installation, upgrade, uninstall, backup, restore, and troubleshooting guides.
 - [ ] Test on a clean Arch Linux install and on the maintained development setup.
