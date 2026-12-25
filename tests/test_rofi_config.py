@@ -49,6 +49,36 @@ class RofiConfigModuleTests(unittest.TestCase):
         self.assertIn('@theme "wallust/colors-rofi.rasi"', master)
         self.assertTrue((PAYLOAD / "wallust/colors-rofi.rasi").is_file())
 
+    def test_reviewed_theme_regressions_are_fixed(self):
+        brightness = (PAYLOAD / "config-brightness.rasi").read_text()
+        self.assertEqual(
+            len(re.findall(r"(?m)^configuration\s*\{", brightness)),
+            1,
+        )
+        self.assertEqual(len(re.findall(r"(?m)^window\s*\{", brightness)), 1)
+        self.assertIn("width: 480px;", brightness)
+
+        for filename in (
+            "config-rofi-Beats-menu.rasi",
+            "config-wallpaper-effect.rasi",
+        ):
+            content = (PAYLOAD / filename).read_text()
+            self.assertRegex(content, r"(?m)^\s*columns:\s*\d+;")
+            self.assertNotRegex(content, r"(?m)^\s*colums\s*:")
+
+        calculator = (PAYLOAD / "config-calc.rasi").read_text()
+        self.assertNotIn("backgrund-color", calculator)
+        self.assertIn("configuration {", calculator)
+        self.assertIn("hint-result:", calculator)
+        self.assertIn('"message"', calculator)
+        self.assertIn("background-color: @calc-result-bg;", calculator)
+
+        wallpaper = (PAYLOAD / "config-wallpaper.rasi").read_text()
+        self.assertEqual(wallpaper.count("horizontal-align: 0.01;"), 1)
+        element_match = re.search(r"(?s)element\s*\{([^}]*)\}", wallpaper)
+        self.assertIsNotNone(element_match)
+        self.assertEqual(element_match.group(1).count("padding: 0px;"), 1)
+
     def test_personal_wallpaper_symlink_and_unrelated_css_are_not_packaged(self):
         names = {path.name for path in PAYLOAD.rglob("*")}
         self.assertNotIn(".current_wallpaper", names)
