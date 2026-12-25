@@ -1,8 +1,15 @@
 /**
- * Trims the File protocol off the input string
- * @param {string} str
+ * Converts a Qt URL or string path into a local filesystem path.
+ * @param {url|string} value
  * @returns {string}
  */
-function trimFileProtocol(str) {
-    return str.startsWith("file://") ? str.slice(7) : str;
+function trimFileProtocol(value) {
+    if (value && typeof value.toLocalFile === "function") {
+        return value.toLocalFile();
+    }
+
+    const path = value == null ? "" : value.toString();
+    return path.startsWith("file://")
+        ? decodeURIComponent(path.slice(7))
+        : path;
 }

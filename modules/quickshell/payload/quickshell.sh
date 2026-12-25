@@ -117,7 +117,7 @@ launch() {
   source_real="$(realpath -e -- "$SOURCE_DIR")"
   linked_real="$(realpath -e -- "$LINK_PATH" 2>/dev/null || true)"
   [[ "$linked_real" == "$source_real" ]] || die "configuration link points elsewhere"
-  exec qs -c dexflux
+  exec qs --path "$LINK_PATH"
 }
 
 action="${1:-help}"
