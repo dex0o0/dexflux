@@ -32,7 +32,9 @@ def classify_result(returncode: int, stdout: str, stderr: str) -> dict[str, str]
         detail = stderr.strip() or f"checkupdates exited with status {returncode}"
         return payload("!", "Update check failed: " + detail[:400] + hint, "error")
     if not packages:
-        return payload("✓", "Official repository packages are up to date." + hint, "updated")
+        return payload(
+            "✓", "Official repository packages are up to date." + hint, "updated"
+        )
 
     listing = "\n".join(packages[:20])
     if len(packages) > 20:
