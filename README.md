@@ -32,9 +32,9 @@ Implemented opt-in modules (9):
 
 All nine modules are opt-in. The merged baseline includes the initial foundation, installer hardening,
 personal integrations, Rofi cleanup, and the documentation refresh (PRs
-#1–#12). The Core Foundation implementation is being completed in the current
-review branch; clean Arch CI and review are required before declaring the phase
-closed. Track remaining gates in [`todo.md`](todo.md).
+#1–#12). The Core Foundation hardening work is the next maintenance milestone; clean
+Arch CI and a maintained-desktop smoke test are required before declaring the
+phase closed. Track its closeout gates in [`todo.md`](todo.md).
 
 ## Design principles
 
@@ -136,8 +136,9 @@ wallpaper, modify startup behavior, or rewrite Rofi/Hyprland configuration.
 
 ~~~bash
 ./install.sh install --module wallpaper-sync
-~/.local/share/dexflux/modules/wallpaper-sync/wallpaper-sync.sh --dry-run
-~/.local/share/dexflux/modules/wallpaper-sync/wallpaper-sync.sh --wallust
+MODULE_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/dexflux/modules"
+"$MODULE_HOME/wallpaper-sync/wallpaper-sync.sh" --dry-run
+"$MODULE_HOME/wallpaper-sync/wallpaper-sync.sh" --wallust
 ~~~
 
 ## Hyprland configuration migration
@@ -153,7 +154,8 @@ opt-in source collection.
 ~~~
 
 Files are kept under
-`~/.local/share/dexflux/modules/hyprland-config/`. Installation does not
+`$XDG_DATA_HOME/dexflux/modules/hyprland-config/` (default:
+`~/.local/share/dexflux/modules/hyprland-config/`). Installation does not
 replace `~/.config/hypr`, select an active entrypoint, enable keybindings,
 start services, or change monitor/workspace configuration. Review the
 [Hyprland migration audit](docs/hyprland-config-audit.md) before manually
@@ -172,7 +174,8 @@ The `personal-scripts` module ports the active script files from the private
 ~~~
 
 Files are installed under
-`~/.local/share/dexflux/modules/personal-scripts/`, preserving the original
+`$XDG_DATA_HOME/dexflux/modules/personal-scripts/` (default:
+`~/.local/share/dexflux/modules/personal-scripts/`), preserving the original
 `scripts/`, `UserScripts/`, and Hyprlock helper folders where practical.
 This is an independent copy: it does not move or delete the originals, change
 existing keybinds, create startup entries, or rewrite any desktop configuration.
@@ -204,9 +207,10 @@ Hyprland keybinds.
 ./install.sh check quickshell
 ./install.sh install --module quickshell --dry-run
 ./install.sh install --module quickshell
-~/.local/share/dexflux/modules/quickshell/quickshell.sh link --dry-run
-~/.local/share/dexflux/modules/quickshell/quickshell.sh link
-~/.local/share/dexflux/modules/quickshell/quickshell.sh launch
+MODULE_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/dexflux/modules"
+"$MODULE_HOME/quickshell/quickshell.sh" link --dry-run
+"$MODULE_HOME/quickshell/quickshell.sh" link
+"$MODULE_HOME/quickshell/quickshell.sh" launch
 ~~~
 
 The helper creates a named config link at ~/.config/quickshell/dexflux and
