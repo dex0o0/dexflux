@@ -99,13 +99,15 @@ bash "$ROOT/install.sh" install --module sleep-manager --dry-run
 [[ ! -e "$TARGET" ]]
 
 # The installer copies only the files explicitly listed in the manifest.
-mkdir -p "$FIXTURE/payload"
+mkdir -p "$FIXTURE/payload/nested"
 printf '#!/usr/bin/env bash\nexit 0\n' > "$FIXTURE/payload/allowed.sh"
+printf 'nested file with spaces\n' > "$FIXTURE/payload/nested/file with space.txt"
 printf '#!/usr/bin/env bash\nexit 0\n' > "$FIXTURE/payload/unlisted.sh"
-printf 'allowed.sh|0755\n' > "$FIXTURE/manifest.tsv"
+printf '# dexflux-manifest-v1\nallowed.sh|0755\nnested/file with space.txt|0644\n' > "$FIXTURE/manifest.tsv"
 bash "$ROOT/install.sh" check installer-test-fixture
 bash "$ROOT/install.sh" install --module installer-test-fixture
 [[ -x "$HOME/.local/share/dexflux/modules/installer-test-fixture/allowed.sh" ]]
+[[ -f "$HOME/.local/share/dexflux/modules/installer-test-fixture/nested/file with space.txt" ]]
 [[ ! -e "$HOME/.local/share/dexflux/modules/installer-test-fixture/unlisted.sh" ]]
 bash "$ROOT/install.sh" restore latest
 [[ ! -e "$HOME/.local/share/dexflux/modules/installer-test-fixture" ]]
