@@ -22,10 +22,42 @@ DexFlux is an enhancement layer, not a distribution installer or a replacement f
 
 ## Current repository status
 
-- [x] **Core hardening — first milestone merged.** PR [#3](https://github.com/dex0o0/dexflux/pull/3) hardened manifest validation, made the manifest an explicit install allowlist, rejected unsafe paths and modes, validated backup metadata, and improved restore rollback behavior.
-- [x] **Wallpaper Sync — merged.** PR [#2](https://github.com/dex0o0/dexflux/pull/2) added version-independent Awww cache discovery and a stable wallpaper path. Real-cache and multi-monitor validation remains a follow-up.
-- [x] Import the current personal script collection as an opt-in module without changing live keybinds or dotfiles. PR [#5](https://github.com/dex0o0/dexflux/pull/5) is merged.
-- [ ] Complete the remaining Core Foundation items below; the first hardening PR does not mean the whole phase is finished.
+**Snapshot:** 2026-12-25, after PR [#11](https://github.com/dex0o0/dexflux/pull/11) was merged.
+
+- [x] PRs **#1–#11 are merged** into `master`; there are no open PRs at this snapshot.
+- [x] The repository contains **9 opt-in modules**: `hyprland-config`,
+  `hyprtools`, `personal-scripts`, `quickshell`, `remind-rofi`,
+  `rofi-config`, `sleep-manager`, `wallpaper-sync`, and
+  `waybar-updates`.
+- [x] **Installer foundation and hardening:** explicit manifest allowlists,
+  validation of paths/modes, backup metadata checks, safe restore behavior,
+  rollback improvements, and failure-injection tests (PRs [#1](https://github.com/dex0o0/dexflux/pull/1),
+  [#3](https://github.com/dex0o0/dexflux/pull/3), and
+  [#6](https://github.com/dex0o0/dexflux/pull/6)).
+- [x] **Wallpaper Sync:** version-independent Awww cache discovery and a
+  stable user-local wallpaper path (PR [#2](https://github.com/dex0o0/dexflux/pull/2));
+  real multi-monitor/provider behavior is still incomplete.
+- [x] **Personal integrations:** script collection and Hyprland configuration
+  migrated as opt-in modules; targeted migration corrections and audit notes
+  are included (PRs [#5](https://github.com/dex0o0/dexflux/pull/5) and
+  [#9](https://github.com/dex0o0/dexflux/pull/9)).
+- [x] **Quickshell:** overview, search, and CAVA spectrum packaged as a separate
+  named configuration (PR [#8](https://github.com/dex0o0/dexflux/pull/8)).
+- [x] **Rofi:** 24 supplied themes packaged, then duplicate/typo issues fixed
+  and calculator theme redesigned (PRs [#10](https://github.com/dex0o0/dexflux/pull/10)
+  and [#11](https://github.com/dex0o0/dexflux/pull/11)).
+- [x] Supporting modules include policy-aware sleep actions, read-only Waybar
+  update status, the Remind front-end, and the pinned-source HyprTools builder.
+- [x] PR #11's full CI suite passed: 25 Python unit tests plus the repository
+  integration checks. The real Rofi parser check was skipped because Rofi was
+  not installed on the runner; desktop-level visual testing is still needed.
+- [ ] **Core Foundation is not complete.** Finish the remaining installer,
+  XDG, diagnostics, CLI-contract, and quality-gate items in Phase 1 before
+  treating the foundation as stable.
+
+The project is an add-on layer for an already working Arch Linux + Hyprland
+system. Packaging a configuration does not activate it or replace the user's
+live setup.
 
 ---
 
@@ -39,7 +71,8 @@ DexFlux is an enhancement layer, not a distribution installer or a replacement f
 - [x] Reject malformed and duplicate entries, traversal paths, symlinked payload paths, and special permission bits.
 - [x] Validate backup metadata and protect user-modified installed files during restore.
 - [x] Add failure-injection tests for staging, backup creation, module activation, metadata writes, and restore rollback (PR [#6](https://github.com/dex0o0/dexflux/pull/6)).
-- [ ] Review race/symlink edge cases around filesystem operations; document the remaining threat model.
+- [x] Add regression coverage for malformed entries, traversal, symlinked paths, special modes, and restore rollback.
+- [ ] Review remaining race/symlink edge cases around filesystem operations; document the remaining threat model.
 - [ ] Define and test a stable module manifest format, including nested payload paths and optional metadata.
 - [ ] Add safe uninstall support with modified-file detection and an explicit force option.
 
@@ -78,7 +111,8 @@ DexFlux is an enhancement layer, not a distribution installer or a replacement f
 - [ ] Support multiple monitors without assuming a single global wallpaper.
 - [ ] Define a stable command/API for listing monitors, reading the current wallpaper, and retrieving its palette.
 - [ ] Add robust handling for missing cache entries, deleted images, disconnected monitors, and unsupported Awww versions.
-- [ ] Make Wallust generation optional; do not overwrite global theme files unless explicitly requested.
+- [x] Keep Wallust refresh optional and explicit via `wallpaper-sync.sh --wallust`; it is not run automatically.
+- [ ] Define multi-monitor provider behavior and per-monitor wallpaper lookup; an explicit monitor selector is not yet a complete provider API.
 - [ ] Add fixtures based on real Awww cache formats to prevent regressions.
 
 ### Per-monitor color palettes
@@ -180,9 +214,11 @@ Tasks:
 
 - [x] Port the active personal script collection into an opt-in module; keep backup files, ELF binaries, live keybinds, and private configuration out of the migration.
 - [x] Package the supplied Quickshell overview/search and CAVA spectrum as an opt-in named configuration. Per-monitor palettes remain a Phase 2 follow-up.
-- [x] Package the supplied Rofi theme collection as an opt-in `rofi-config` module. Optional Rofi front-ends for interactive tasks remain separate follow-up work; keep the CLI usable without Rofi.
-- [ ] Add Waybar modules only where they provide useful at-a-glance state.
+- [x] Package the supplied Rofi theme collection as an opt-in `rofi-config` module, then fix the duplicated brightness theme, column typos, wallpaper declarations, and redesign the calculator theme (PRs #10 and #11). Optional interactive Rofi front-ends remain separate follow-up work; keep the CLI usable without Rofi.
+- [x] Add the read-only official repository update-status helper for Waybar (`waybar-updates`).
+- [ ] Add further Waybar modules only where they provide useful at-a-glance state.
 - [x] Expose documented Quickshell integration points where appropriate through the optional module and its IPC target.
+- [x] Keep the existing `Super + Shift + V` spectrum toggle intact; the module does not install or rewrite the keybind.
 - [ ] Publish English and Persian documentation.
 - [ ] Provide installation, upgrade, uninstall, backup, restore, and troubleshooting guides.
 - [ ] Test on a clean Arch Linux install and on the maintained development setup.
