@@ -36,7 +36,7 @@ json_quote() {
   local value="$1"
   value="${value//\\/\\\\}"
   value="${value//\"/\\\"}"
-  value="${value//$'\n'/\\n}"
+  value="${value//$'\n'/\n}"
   value="${value//$'\r'/\\r}"
   value="${value//$'\t'/\\t}"
   printf '"%s"' "$value"
@@ -253,7 +253,7 @@ module_hash() {
 }
 
 installed_state_file() {
-  printf '%s/%s.tsv\\n' "$INSTALLED_ROOT" "$1"
+  printf '%s/%s.tsv\n' "$INSTALLED_ROOT" "$1"
 }
 
 write_installed_state() {
@@ -262,7 +262,7 @@ write_installed_state() {
   target="$(installed_state_file "$name")"
   [[ ! -L "$target" ]] || return 1
   temporary="$(mktemp "$INSTALLED_ROOT/.${name}.XXXXXX")" || return 1
-  if ! printf 'v1|%s|%s\\n' "$name" "$hash" > "$temporary" ||
+  if ! printf 'v1|%s|%s\n' "$name" "$hash" > "$temporary" ||
     ! chmod 600 "$temporary" ||
     ! mv -- "$temporary" "$target"; then
     rm -f -- "$temporary" || true
@@ -622,7 +622,7 @@ doctor() {
   local -a core_commands=(bash tar sha256sum realpath install mktemp flock stat find head sed)
   local -a checks=() modules=()
 
-  for command_name in "\${core_commands[@]}"; do
+  for command_name in "${core_commands[@]}"; do
     if command -v "$command_name" >/dev/null 2>&1; then
       checks+=("{\\"name\\":$(json_quote "$command_name"),\\"ok\\":true}")
     else
@@ -675,24 +675,24 @@ doctor() {
   done
 
   if (( JSON_OUTPUT )); then
-    printf '{"schema_version":1,"ok":%s,"checks":[%s],"modules":[%s]}\\n' \\
+    printf '{"schema_version":1,"ok":%s,"checks":[%s],"modules":[%s]}\n' \\
       "$([[ "$overall_ok" == 1 ]] && printf true || printf false)" \\
-      "$(IFS=,; printf '%s' "\${checks[*]}")" \\
-      "$(IFS=,; printf '%s' "\${modules[*]}")"
+      "$(IFS=,; printf '%s' "${checks[*]}")" \\
+      "$(IFS=,; printf '%s' "${modules[*]}")"
   else
-    printf 'DexFlux doctor\\n'
-    for command_name in "\${core_commands[@]}"; do
+    printf 'DexFlux doctor\n'
+    for command_name in "${core_commands[@]}"; do
       if command -v "$command_name" >/dev/null 2>&1; then
-        printf '  [ok]      command: %s\\n' "$command_name"
+        printf '  [ok]      command: %s\n' "$command_name"
       else
-        printf '  [missing] command: %s\\n' "$command_name"
+        printf '  [missing] command: %s\n' "$command_name"
       fi
     done
-    printf '  [info]    XDG_DATA_HOME:   %s\\n' "$DATA_HOME"
-    printf '  [info]    XDG_STATE_HOME:  %s\\n' "$STATE_HOME"
-    printf '  [info]    XDG_CONFIG_HOME: %s\\n' "$CONFIG_HOME"
-    printf '  [info]    XDG_CACHE_HOME:  %s\\n' "$CACHE_HOME"
-    printf '\\nModules\\n%-22s %-8s %-12s %s\\n' "NAME" "SOURCE" "REQUIRES" "INSTALLED"
+    printf '  [info]    XDG_DATA_HOME:   %s\n' "$DATA_HOME"
+    printf '  [info]    XDG_STATE_HOME:  %s\n' "$STATE_HOME"
+    printf '  [info]    XDG_CONFIG_HOME: %s\n' "$CONFIG_HOME"
+    printf '  [info]    XDG_CACHE_HOME:  %s\n' "$CACHE_HOME"
+    printf '\nModules\n%-22s %-8s %-12s %s\n' "NAME" "SOURCE" "REQUIRES" "INSTALLED"
     for manifest in "$ROOT"/modules/*/manifest.tsv; do
       [[ -f "$manifest" && ! -L "$manifest" ]] || continue
       name="$(basename -- "$(dirname -- "$manifest")")"
@@ -709,7 +709,7 @@ doctor() {
       else
         integrity=not-installed
       fi
-      printf '%-22s %-8s %-12s %s\\n' "$name" "$source_valid" "$requirements_ok" "$integrity"
+      printf '%-22s %-8s %-12s %s\n' "$name" "$source_valid" "$requirements_ok" "$integrity"
     done
   fi
   (( overall_ok == 1 ))
