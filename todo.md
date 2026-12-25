@@ -180,7 +180,7 @@ Tasks:
 
 - [x] Port the active personal script collection into an opt-in module; keep backup files, ELF binaries, live keybinds, and private configuration out of the migration.
 - [x] Package the supplied Quickshell overview/search and CAVA spectrum as an opt-in named configuration. Per-monitor palettes remain a Phase 2 follow-up.
-- [ ] Add optional Rofi front-ends for interactive tasks; keep the CLI usable without Rofi.
+- [x] Package the supplied Rofi theme collection as an opt-in `rofi-config` module. Optional Rofi front-ends for interactive tasks remain separate follow-up work; keep the CLI usable without Rofi.
 - [ ] Add Waybar modules only where they provide useful at-a-glance state.
 - [x] Expose documented Quickshell integration points where appropriate through the optional module and its IPC target.
 - [ ] Publish English and Persian documentation.

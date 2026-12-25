@@ -14,6 +14,7 @@ Implemented opt-in modules:
 - **sleep-manager** — policy-aware Suspend/Hibernate request helper.
 - **waybar-updates** — read-only official repository update status for Waybar.
 - **remind-rofi** — optional Rofi front-end for the HyprTools reminder CLI.
+- **rofi-config** — 24 opt-in Rasi themes and menu layouts; it does not replace the active Rofi config.
 - **hyprtools** — pinned-source builder for the user's Rust desktop utilities.
 - **wallpaper-sync** — version-independent Awww cache discovery and a stable
   wallpaper path for optional Wallust or personal integrations.
@@ -152,6 +153,32 @@ palette when present; the generated file and personal assets are not bundled.
 Per-monitor wallpaper palettes remain a follow-up to the multi-monitor
 Wallpaper Provider. See the [Quickshell module guide](modules/quickshell/README.md)
 for dependencies, optional integrations, IPC, license notices, and safe unlinking.
+## Rofi configuration
+
+The `rofi-config` module packages the supplied Rofi theme collection,
+including the main launcher, search, brightness, wallpaper, monitor, animation,
+Waybar, and reminder themes. Theme imports are relative so the files work from
+the module directory without copying them into `~/.config/rofi`.
+
+~~~bash
+./install.sh check rofi-config
+./install.sh install --module rofi-config --dry-run
+./install.sh install --module rofi-config
+~~~
+
+Use the installed main theme:
+
+~~~bash
+ROFI_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/dexflux/modules/rofi-config"
+rofi -config "$ROFI_DIR/config.rasi" -show drun
+~~~
+
+A specific theme can be selected with `-theme`, for example
+`"$ROFI_DIR/config-brightness.rasi"`. The module does not set a default
+theme, change Hyprland keybindings, or edit `~/.config/rofi`.
+See [the Rofi module guide](modules/rofi-config/README.md) and
+[the configuration audit](docs/rofi-config-audit.md) for details.
+
 ## Compatibility notes
 
 The inspected personal configuration uses the Hyprland Lua API, Foot, Thunar,

@@ -1,0 +1,12 @@
+/* Main Config 1080p */
+
+@import "master-config.rasi"
+
+/* ---- Configuration ---- */
+configuration {
+	font: "JetBrains Mono 10";
+}
+
+element-text {
+    font:	"JetBrains Mono 12";
+}
