@@ -153,6 +153,40 @@ module_hash() {
   tar -C "$MODULE_ROOT" -cf - "$1" | sha256sum | cut -d ' ' -f 1
 }
 
+rollback_install() {
+  local backup="$1" destination="$2" remove_current="$3"
+
+  if [[ -L "$backup" ]]; then
+    warn "cannot safely roll back; backup path became a symlink: $backup"
+    return 1
+  fi
+
+  if [[ "$remove_current" == 1 && ( -e "$destination" || -L "$destination" ) ]]; then
+    if ! rm -rf -- "$destination"; then
+      warn "could not remove the failed installation; recovery data remains at $backup"
+      return 1
+    fi
+  fi
+
+  if [[ -L "$backup/previous" ]]; then
+    warn "previous module backup became a symlink; recovery data remains at $backup"
+    return 1
+  elif [[ -d "$backup/previous" ]]; then
+    if ! mv -- "$backup/previous" "$destination"; then
+      warn "could not restore the previous module; recovery data remains at $backup/previous"
+      return 1
+    fi
+  elif [[ -e "$backup/previous" ]]; then
+    warn "previous module backup is not a directory; recovery data remains at $backup"
+    return 1
+  fi
+
+  if ! rm -rf -- "$backup"; then
+    warn "rollback completed, but backup cleanup failed: $backup"
+    return 1
+  fi
+}
+
 install_module() {
   local name="$1" dry_run="$2"
   local source destination backup stage file mode line hash kind
@@ -194,7 +228,11 @@ install_module() {
     fi
   done < "$source/manifest.tsv"
 
-  backup="$(mktemp -d "$BACKUP_ROOT/$(date +%Y%m%d-%H%M%S)-XXXXXX")"
+  if ! backup="$(mktemp -d "$BACKUP_ROOT/$(date +%Y%m%d-%H%M%S)-XXXXXX")"; then
+    rm -rf -- "$stage" || warn "could not remove staging directory after backup creation failed: $stage"
+    die "could not create a backup directory"
+  fi
+
   if [[ -e "$destination" ]]; then
     if ! mv -- "$destination" "$backup/previous"; then
       rm -rf -- "$stage" "$backup"
@@ -206,24 +244,20 @@ install_module() {
   fi
 
   if ! mv -- "$stage" "$destination"; then
-    [[ ! -e "$backup/previous" ]] || mv -- "$backup/previous" "$destination"
-    rm -rf -- "$stage" "$backup"
-    die "could not activate the new module; previous files were restored"
+    rm -rf -- "$stage" || warn "could not remove failed staging directory: $stage"
+    rollback_install "$backup" "$destination" 0 || true
+    die "could not activate the new module; rollback was attempted"
   fi
 
   hash="$(module_hash "$name")" || {
-    rm -rf -- "$destination"
-    [[ ! -e "$backup/previous" ]] || mv -- "$backup/previous" "$destination"
-    rm -rf -- "$backup"
+    rollback_install "$backup" "$destination" 1 || true
     die "could not verify installed module"
   }
 
   if ! printf '%s|%s|%s\n' "$kind" "$name" "$hash" > "$backup/.manifest.tmp" ||
     ! mv -- "$backup/.manifest.tmp" "$backup/manifest.tsv"; then
-    rm -rf -- "$destination"
-    [[ ! -e "$backup/previous" ]] || mv -- "$backup/previous" "$destination"
-    rm -rf -- "$backup"
-    die "could not write backup metadata; previous files were restored"
+    rollback_install "$backup" "$destination" 1 || true
+    die "could not write backup metadata; rollback was attempted"
   fi
 
   info "installed $name"
@@ -233,7 +267,7 @@ install_module() {
 restore_backup() {
   local backup_id="$1" force="$2" dry_run="$3"
   local backup kind name expected destination actual root_real
-  local line remainder displaced moved_current=0 moved_previous=0
+  local line remainder displaced moved_current=0 moved_previous=0 rollback_ok=1
   local -a manifest_lines=()
 
   (( EUID != 0 )) || die "refusing to restore as root; run this from your desktop user"
@@ -334,12 +368,24 @@ restore_backup() {
   if ! : > "$backup/.restored.tmp" ||
     ! mv -- "$backup/.restored.tmp" "$backup/.restored"; then
     if (( moved_previous )); then
-      mv -- "$destination" "$backup/previous" ||
+      if mv -- "$destination" "$backup/previous"; then
+        moved_previous=0
+      else
+        rollback_ok=0
         warn "could not put the previous module back into its backup"
+      fi
     fi
     if (( moved_current )); then
-      mv -- "$displaced" "$destination" ||
+      if mv -- "$displaced" "$destination"; then
+        moved_current=0
+      else
+        rollback_ok=0
         warn "could not roll back the current module; recovery data remains at $displaced"
+      fi
+    fi
+    if (( rollback_ok )); then
+      rm -f -- "$backup/.restored.tmp" ||
+        warn "restore rollback completed, but temporary metadata remains at $backup/.restored.tmp"
     fi
     die "could not mark the backup as restored; the restore was rolled back where possible"
   fi
