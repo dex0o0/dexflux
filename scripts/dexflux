@@ -703,7 +703,7 @@ uninstall_module() {
 }
 
 detect_module_integration() {
-  local name="$1" candidate linked_real source_real content joined=""
+  local name="$1" candidate linked_real source_real content actual managed_link=0 joined=""
   local -a paths=()
 
   INTEGRATION_STATUS=not-detected
@@ -741,8 +741,14 @@ detect_module_integration() {
         if [[ -d "$MODULE_ROOT/quickshell/quickshell" &&
           ! -L "$MODULE_ROOT/quickshell/quickshell" ]]; then
           source_real="$(realpath -e -- "$MODULE_ROOT/quickshell/quickshell" 2>/dev/null || true)"
+          read_installed_state quickshell
+          if [[ "$STATE_STATUS" == valid ]]; then
+            actual="$(module_hash quickshell 2>/dev/null || true)"
+            [[ -n "$actual" && "$actual" == "$STATE_HASH" ]] && managed_link=1
+          fi
         fi
-        if [[ -n "$linked_real" && -n "$source_real" && "$linked_real" == "$source_real" ]]; then
+        if [[ -n "$linked_real" && -n "$source_real" && "$linked_real" == "$source_real" &&
+          "$managed_link" == 1 ]]; then
           INTEGRATION_STATUS=linked
         else
           INTEGRATION_STATUS=external
