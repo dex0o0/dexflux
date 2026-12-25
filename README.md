@@ -9,23 +9,31 @@ does not replace an existing desktop configuration.
 
 ## Current status
 
-Implemented opt-in modules:
+Implemented opt-in modules (9):
 
+- **hyprland-config** — migrated Lua and legacy Hyprlang configuration,
+  animation presets, and monitor/workspace snapshots from the personal
+  HyprFlux setup. A small set of audited corrections is documented separately;
+  nothing is linked into the active Hyprland configuration automatically.
+- **personal-scripts** — a compatibility collection of personal desktop
+  helpers. Platform-specific, system-maintenance, and superseded helpers are
+  separated under `manual-only/` for inspection.
+- **quickshell** — the optional overview, application search, and CAVA spectrum
+  configuration, installed under a separate named Quickshell config.
+- **rofi-config** — 24 Rasi themes and menu layouts, including the redesigned
+  calculator theme. It does not replace the active Rofi configuration.
+- **hyprtools** — pinned-source builder for the separate Rust desktop utilities
+  (Rofi Search, Brightness Control, and Remind).
+- **remind-rofi** — optional Rofi front-end for the separately built Remind CLI.
 - **sleep-manager** — policy-aware Suspend/Hibernate request helper.
-- **waybar-updates** — read-only official repository update status for Waybar.
-- **remind-rofi** — optional Rofi front-end for the HyprTools reminder CLI.
-- **rofi-config** — 24 opt-in Rasi themes and menu layouts; it does not replace the active Rofi config.
-- **hyprtools** — pinned-source builder for the user's Rust desktop utilities.
 - **wallpaper-sync** — version-independent Awww cache discovery and a stable
-  wallpaper path for optional Wallust or personal integrations.
-- **personal-scripts** — a compatibility collection of 76 active scripts from
-  the personal HyprFlux setup, with high-risk/platform-specific helpers kept
-  non-executable for manual review.
-- **quickshell** — an opt-in overview, application search, and CAVA spectrum
-  configuration with a separate named config and safe link/unlink helper.
+  user-local wallpaper path, with explicit optional Wallust refresh.
+- **waybar-updates** — read-only official repository update status for Waybar.
 
-The project is in early development. New modules are added independently and
-remain opt-in.
+All nine modules are opt-in. The merged baseline includes the initial
+foundation, installer hardening, personal integrations, and the Rofi theme
+cleanup (PRs #1–#11). Core Foundation is not yet complete; the remaining work
+and its exit criteria are tracked in [`todo.md`](todo.md).
 
 ## Design principles
 
@@ -101,6 +109,26 @@ wallpaper, modify startup behavior, or rewrite Rofi/Hyprland configuration.
 ~/.local/share/dexflux/modules/wallpaper-sync/wallpaper-sync.sh --wallust
 ~~~
 
+## Hyprland configuration migration
+
+The `hyprland-config` module packages the personal Lua and legacy Hyprlang
+configuration, animation presets, and monitor/workspace snapshots as an
+opt-in source collection.
+
+~~~bash
+./install.sh check hyprland-config
+./install.sh install --module hyprland-config --dry-run
+./install.sh install --module hyprland-config
+~~~
+
+Files are kept under
+`~/.local/share/dexflux/modules/hyprland-config/`. Installation does not
+replace `~/.config/hypr`, select an active entrypoint, enable keybindings,
+start services, or change monitor/workspace configuration. Review the
+[Hyprland migration audit](docs/hyprland-config-audit.md) before manually
+integrating any file; it records the limited fixes made during the migration
+and the machine-specific settings that must not be treated as generic defaults.
+
 ## Personal script collection
 
 The `personal-scripts` module ports the active script files from the private
@@ -174,10 +202,19 @@ rofi -config "$ROFI_DIR/config.rasi" -show drun
 ~~~
 
 A specific theme can be selected with `-theme`, for example
-`"$ROFI_DIR/config-brightness.rasi"`. The module does not set a default
-theme, change Hyprland keybindings, or edit `~/.config/rofi`.
-See [the Rofi module guide](modules/rofi-config/README.md) and
-[the configuration audit](docs/rofi-config-audit.md) for details.
+`"$ROFI_DIR/config-brightness.rasi"`. The calculator uses the optional
+`rofi-calc` mode and Qalculate's `qalc` engine:
+
+~~~bash
+rofi -show calc -modi calc -no-show-match -no-sort \
+  -theme "$ROFI_DIR/config-calc.rasi"
+~~~
+
+The module does not set a default theme, change Hyprland keybindings, or edit
+`~/.config/rofi`. Wallust colors remain a static snapshot for now; automatic
+palette generation is deferred until the Wallpaper Provider and Visualizer
+integration is designed. See [the Rofi module guide](modules/rofi-config/README.md)
+and [the configuration audit](docs/rofi-config-audit.md) for details.
 
 ## Compatibility notes
 
@@ -193,8 +230,11 @@ See [the personal configuration audit](docs/my-hyprflux-audit.md) and
 
 ## Roadmap
 
-The implementation plan, phase exit criteria, outstanding work, and development
-workflow are tracked in [`todo.md`](todo.md).
+The implementation plan, phase exit criteria, outstanding work, and
+development workflow are tracked in [`todo.md`](todo.md). The next milestone
+is to finish the remaining Core Foundation work before expanding the Wallpaper
+Provider, per-monitor visualizer palettes, Network Inspector, and Smart Power
+Profiles.
 
 ## Development
 
@@ -203,6 +243,11 @@ Run tests with:
 ~~~
 bash tests/run.sh
 ~~~
+
+The complete CI suite passed on the PR #11 merge candidate. The Rofi test suite
+performs static and regression checks; its real `-dump-theme` parser check is
+skipped when Rofi is not installed on the runner. A desktop smoke test with
+Rofi (and optional `rofi-calc`/Qalculate) is still required.
 
 Each module has its own README with install and manual integration notes.
 The reminder UI needs the `remind` CLI built by the optional HyprTools module.
