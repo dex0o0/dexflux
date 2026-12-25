@@ -73,6 +73,30 @@ class QuickshellTests(unittest.TestCase):
         self.assertTrue((QML / "services/Cliphist.qml").is_file())
         self.assertTrue((QML / "services/Emojis.qml").is_file())
 
+    def test_quickshell_helper_scopes_ipc_and_checks_runtime_dependencies(self):
+        helper = (PAYLOAD / "quickshell.sh").read_text()
+        self.assertIn('exec qs --path "$LINK_PATH" ipc call "$@"', helper)
+        self.assertIn('ipc) ipc_call "$@" ;;', helper)
+        self.assertIn('doctor) [[ "$#" -eq 0 ]] || die "usage: quickshell.sh doctor"; doctor ;;', helper)
+        self.assertIn("Qt5Compat/GraphicalEffects/qmldir", helper)
+        self.assertIn('report_optional_feature "clipboard history and paste" cliphist wl-paste wl-copy', helper)
+        self.assertIn('report_optional_feature "calculator" qalc', helper)
+
+    def test_hyprland_config_targets_only_the_linked_dexflux_shell(self):
+        startup = (ROOT / "modules/hyprland-config/payload/UserConfigs/startup-apps.lua").read_text()
+        keybinds = (ROOT / "modules/hyprland-config/payload/UserConfigs/user-keybinds.lua").read_text()
+
+        self.assertIn("local function startQuickshell()", startup)
+        self.assertIn('hl.exec_cmd(shellQuote(quickshellLauncher) .. " launch")', startup)
+        self.assertIn('        hl.exec_cmd("qs")', startup)
+        self.assertNotIn('\n    hl.exec_cmd("qs")\n', startup)
+
+        self.assertIn("if quickshellIsConfigured() then", keybinds)
+        self.assertIn('shellQuote(quickshellLauncher) .. " ipc "', keybinds)
+        self.assertIn('quickshellIpc .. "overview toggle"', keybinds)
+        self.assertIn('quickshellIpc .. "spectrum toggle"', keybinds)
+        self.assertNotIn("qs ipc call", keybinds)
+
     def test_gpl_dependency_license_is_present(self):
         license_file = PAYLOAD / "licenses/GPL-3.0.txt"
         self.assertTrue(license_file.is_file())
