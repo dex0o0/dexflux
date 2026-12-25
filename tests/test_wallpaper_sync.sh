@@ -73,6 +73,10 @@ DRY_RUN="$(bash "$SCRIPT" --dry-run)"
 [[ "$DRY_RUN" == *"$HOME/.local/state/dexflux/wallpaper/current"* ]]
 [[ ! -e "$HOME/.local/state/dexflux" ]]
 
+RELATIVE_XDG="$(XDG_CACHE_HOME=relative-cache XDG_STATE_HOME=relative-state bash "$SCRIPT" --dry-run)"
+[[ "$RELATIVE_XDG" == *"$HOME/.local/state/dexflux/wallpaper/current"* ]]
+[[ ! -e "$HOME/relative-cache" && ! -e "$HOME/relative-state" ]]
+
 CHECK="$(bash "$SCRIPT" --check)"
 [[ "$CHECK" == *"checks passed"* ]]
 [[ ! -e "$HOME/.local/state/dexflux" ]]
