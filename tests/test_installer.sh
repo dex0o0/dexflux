@@ -283,5 +283,108 @@ cmp -s -- "$TARGET" "$TEMP/current-installed-module"
 bash "$ROOT/install.sh" restore "$RESTORE_BACKUP_ID"
 [[ "$(cat "$TARGET")" == "another original" ]]
 
+
+# The installer fixture intentionally has a malformed manifest at this point.
+# Remove it before doctor scans the repository's module manifests.
+rm -rf -- "$FIXTURE"
+
+# Doctor separates DexFlux-managed module packages from existing desktop integrations.
+unset XDG_DATA_HOME XDG_STATE_HOME XDG_CONFIG_HOME XDG_CACHE_HOME
+CONFIG_ROOT="$HOME/.config"
+mkdir -p \
+  "$CONFIG_ROOT/hypr/scripts" \
+  "$CONFIG_ROOT/rofi" \
+  "$CONFIG_ROOT/quickshell" \
+  "$CONFIG_ROOT/waybar" \
+  "$HOME/.local/bin" \
+  "$HOME/.local/state/dexflux/wallpaper" \
+  "$HOME/.local/share/dexflux/modules/quickshell/quickshell"
+: > "$CONFIG_ROOT/hypr/hyprland.lua"
+: > "$CONFIG_ROOT/rofi/config.rasi"
+: > "$CONFIG_ROOT/rofi/remind.rasi"
+: > "$HOME/.local/bin/brightness-control"
+: > "$CONFIG_ROOT/hypr/scripts/SleepAction.sh"
+printf '{"custom/dexflux-updates":{"exec":"waybar-updates.py"}}\n' > "$CONFIG_ROOT/waybar/config.jsonc"
+: > "$TEMP/wallpaper.png"
+ln -s "$TEMP/wallpaper.png" "$HOME/.local/state/dexflux/wallpaper/current"
+: > "$HOME/.local/share/dexflux/modules/quickshell/quickshell/shell.qml"
+ln -s "$HOME/.local/share/dexflux/modules/quickshell/quickshell" "$CONFIG_ROOT/quickshell/dexflux"
+mkdir -p "$HOME/.local/state/dexflux/installed"
+QUICKSHELL_HASH="$(tar -C "$HOME/.local/share/dexflux/modules" -cf - quickshell | sha256sum | cut -d ' ' -f 1)"
+printf 'v1|quickshell|%s\n' "$QUICKSHELL_HASH" > "$HOME/.local/state/dexflux/installed/quickshell.tsv"
+
+BEFORE_DOCTOR="$(sha256sum "$CONFIG_ROOT/hypr/hyprland.lua" "$CONFIG_ROOT/rofi/config.rasi" "$CONFIG_ROOT/waybar/config.jsonc")"
+bash "$ROOT/scripts/dexflux" doctor --json > "$TEMP/doctor.json" || true
+AFTER_DOCTOR="$(sha256sum "$CONFIG_ROOT/hypr/hyprland.lua" "$CONFIG_ROOT/rofi/config.rasi" "$CONFIG_ROOT/waybar/config.jsonc")"
+[[ "$BEFORE_DOCTOR" == "$AFTER_DOCTOR" ]]
+python3 - "$TEMP/doctor.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as stream:
+    report = json.load(stream)
+modules = {module["name"]: module for module in report["modules"]}
+expected = {
+    "hyprland-config": "external",
+    "hyprtools": "external",
+    "personal-scripts": "external",
+    "quickshell": "linked",
+    "remind-rofi": "external",
+    "rofi-config": "external",
+    "sleep-manager": "external",
+    "wallpaper-sync": "external",
+    "waybar-updates": "external",
+}
+for name, status in expected.items():
+    actual = modules[name]["integration_status"]
+    assert actual == status, f"{name}: expected {status}, got {actual}"
+    assert modules[name]["integration_paths"], f"{name}: missing evidence paths"
+assert modules["hyprland-config"]["managed_status"] == "not-installed"
+assert modules["hyprland-config"]["installed"] is False
+assert modules["quickshell"]["managed_status"] == "managed"
+PY
+
+# A Quickshell symlink to any other location is external, not DexFlux-linked.
+rm "$CONFIG_ROOT/quickshell/dexflux"
+mkdir -p "$TEMP/other-quickshell"
+ln -s "$TEMP/other-quickshell" "$CONFIG_ROOT/quickshell/dexflux"
+bash "$ROOT/scripts/dexflux" doctor --json > "$TEMP/doctor.json" || true
+python3 - "$TEMP/doctor.json" "$CONFIG_ROOT/quickshell/dexflux" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as stream:
+    report = json.load(stream)
+quickshell = next(module for module in report["modules"] if module["name"] == "quickshell")
+assert quickshell["integration_status"] == "external"
+assert quickshell["integration_paths"] == [sys.argv[2]]
+PY
+
+# Missing optional desktop configuration is a valid, reportable state too.
+mkdir -p "$TEMP/empty-config"
+XDG_CONFIG_HOME="$TEMP/empty-config" bash "$ROOT/scripts/dexflux" doctor --json > "$TEMP/doctor-empty.json" || true
+python3 - "$TEMP/doctor-empty.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as stream:
+    report = json.load(stream)
+modules = {module["name"]: module for module in report["modules"]}
+for name in (
+    "hyprland-config",
+    "personal-scripts",
+    "quickshell",
+    "remind-rofi",
+    "rofi-config",
+    "sleep-manager",
+    "waybar-updates",
+):
+    module = modules[name]
+    assert module["integration_status"] == "not-detected", (
+        f"{name}: expected not-detected, got {module['integration_status']}"
+    )
+    assert module["integration_paths"] == []
+PY
+
 echo "installer failure-injection tests passed"
 echo "installer integration tests passed"
