@@ -53,11 +53,11 @@ json_quote() {
   printf '"%s"' "$value"
 }
 die() {
-  if (( JSON_OUTPUT )); then
+  if ((JSON_OUTPUT)); then
     printf '{"schema_version":1,"ok":false,"error":'
     json_quote "$*"
     printf '}\n'
-  elif (( USE_COLOR )); then
+  elif ((USE_COLOR)); then
     printf '\033[1;31mdexflux: error:\033[0m %s\n' "$*" >&2
   else
     printf 'dexflux: error: %s\n' "$*" >&2
@@ -65,16 +65,16 @@ die() {
   exit 1
 }
 info() {
-  if (( JSON_OUTPUT )); then
+  if ((JSON_OUTPUT)); then
     printf 'dexflux: %s\n' "$*" >&2
-  elif (( USE_COLOR )); then
+  elif ((USE_COLOR)); then
     printf '\033[1;36mdexflux:\033[0m %s\n' "$*"
   else
     printf 'dexflux: %s\n' "$*"
   fi
 }
 warn() {
-  if (( USE_COLOR )); then
+  if ((USE_COLOR)); then
     printf '\033[1;33mdexflux: warning:\033[0m %s\n' "$*" >&2
   else
     printf 'dexflux: warning: %s\n' "$*" >&2
@@ -85,7 +85,7 @@ path_has_symlink() {
   local path="$1" current="/" part
   local -a segments=()
   [[ "$path" == /* ]] || return 0
-  IFS='/' read -r -a segments <<< "${path#/}"
+  IFS='/' read -r -a segments <<<"${path#/}"
   for part in "${segments[@]}"; do
     [[ -n "$part" ]] || continue
     current="${current%/}/$part"
@@ -107,20 +107,32 @@ load_user_config() {
   fi
   while IFS= read -r line || [[ -n "$line" ]]; do
     [[ -z "$line" || "$line" == \#* ]] && continue
-    [[ "$line" == *=* ]] || { CONFIG_ERROR="malformed configuration line"; return 0; }
+    [[ "$line" == *=* ]] || {
+      CONFIG_ERROR="malformed configuration line"
+      return 0
+    }
     key="${line%%=*}"
     value="${line#*=}"
-    [[ "$value" != *"="* ]] || { CONFIG_ERROR="configuration values cannot contain '='"; return 0; }
+    [[ "$value" != *"="* ]] || {
+      CONFIG_ERROR="configuration values cannot contain '='"
+      return 0
+    }
     case "$key" in
       color)
         case "$value" in
-          auto|always|never) COLOR_MODE="$value" ;;
-          *) CONFIG_ERROR="invalid color setting (expected auto, always, or never)"; return 0 ;;
+          auto | always | never) COLOR_MODE="$value" ;;
+          *)
+            CONFIG_ERROR="invalid color setting (expected auto, always, or never)"
+            return 0
+            ;;
         esac
         ;;
-      *) CONFIG_ERROR="unknown configuration key: $key"; return 0 ;;
+      *)
+        CONFIG_ERROR="unknown configuration key: $key"
+        return 0
+        ;;
     esac
-  done < "$CONFIG_FILE"
+  done <"$CONFIG_FILE"
 }
 
 configure_color() {
@@ -135,7 +147,7 @@ safe_mkdir_tree() {
   local path="${1%/}" current="/" part
   local -a segments=()
   [[ "$path" == /* && "$path" != "/" ]] || die "invalid storage directory: $path"
-  IFS='/' read -r -a segments <<< "${path#/}"
+  IFS='/' read -r -a segments <<<"${path#/}"
   for part in "${segments[@]}"; do
     [[ -n "$part" ]] || continue
     [[ "$part" != "." && "$part" != ".." ]] || die "unsafe storage path component: $part"
@@ -188,7 +200,7 @@ validate_manifest_path() {
 
   [[ -n "$path" && "$path" != /* && "$path" != *"|"* &&
     ! "$path" == *[[:cntrl:]]* ]] || return 1
-  IFS='/' read -r -a segments <<< "$path"
+  IFS='/' read -r -a segments <<<"$path"
   for segment in "${segments[@]}"; do
     [[ -n "$segment" && "$segment" != "." && "$segment" != ".." ]] || return 1
   done
@@ -201,14 +213,14 @@ validate_payload_file() {
   validate_manifest_path "$file" ||
     die "unsafe payload path in $(basename -- "$directory"): $file"
 
-  IFS='/' read -r -a segments <<< "$file"
+  IFS='/' read -r -a segments <<<"$file"
   current="$directory/payload"
 
   for ((index = 0; index < ${#segments[@]}; index++)); do
     part="${segments[index]}"
     current="$current/$part"
 
-    if (( index == ${#segments[@]} - 1 )); then
+    if ((index == ${#segments[@]} - 1)); then
       [[ -f "$current" && ! -L "$current" ]] ||
         die "missing, non-regular, or symlinked payload file: $file"
     else
@@ -244,11 +256,11 @@ check_module() {
     seen["$file"]=1
     validate_payload_file "$directory" "$file"
     ((count += 1))
-  done < "$directory/manifest.tsv"
+  done <"$directory/manifest.tsv"
 
-  (( count > 0 )) || die "manifest is empty: $name"
+  ((count > 0)) || die "manifest is empty: $name"
 
-  if (( check_requirements )) && [[ -e "$directory/requires.txt" || -L "$directory/requires.txt" ]]; then
+  if ((check_requirements)) && [[ -e "$directory/requires.txt" || -L "$directory/requires.txt" ]]; then
     [[ -f "$directory/requires.txt" && ! -L "$directory/requires.txt" ]] ||
       die "requires.txt must be a regular, non-symlinked file in $name"
 
@@ -260,7 +272,7 @@ check_module() {
         warn "$name requires '$requirement' (not found)"
         return 1
       fi
-    done < "$directory/requires.txt"
+    done <"$directory/requires.txt"
   fi
 
   info "module $name: checks passed"
@@ -268,7 +280,7 @@ check_module() {
 
 list_modules() {
   local manifest name description first=1
-  if (( JSON_OUTPUT )); then
+  if ((JSON_OUTPUT)); then
     printf '{"schema_version":1,"modules":['
   else
     printf '%-22s %s\n' "MODULE" "DESCRIPTION"
@@ -277,8 +289,8 @@ list_modules() {
     [[ -f "$manifest" && ! -L "$manifest" ]] || continue
     name="$(basename -- "$(dirname -- "$manifest")")"
     description="$(head -n 1 "$(dirname -- "$manifest")/README.md" 2>/dev/null || printf 'No description')"
-    if (( JSON_OUTPUT )); then
-      (( first )) || printf ','
+    if ((JSON_OUTPUT)); then
+      ((first)) || printf ','
       first=0
       printf '{"name":'
       json_quote "$name"
@@ -289,7 +301,7 @@ list_modules() {
       printf '%-22s %s\n' "$name" "$description"
     fi
   done
-  if (( JSON_OUTPUT )); then printf ']}\n'; fi
+  if ((JSON_OUTPUT)); then printf ']}\n'; fi
 }
 
 module_requirements_ok() {
@@ -300,9 +312,8 @@ module_requirements_ok() {
     [[ -z "$requirement" || "$requirement" == \#* ]] && continue
     [[ "$requirement" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ]] || return 1
     command -v "$requirement" >/dev/null 2>&1 || return 1
-  done < "$file"
+  done <"$file"
 }
-
 
 module_hash() {
   tar -C "$MODULE_ROOT" -cf - "$1" | sha256sum | cut -d ' ' -f 1
@@ -318,7 +329,7 @@ write_installed_state() {
   target="$(installed_state_file "$name")"
   [[ ! -L "$target" ]] || return 1
   temporary="$(mktemp "$INSTALLED_ROOT/.${name}.XXXXXX")" || return 1
-  if ! printf 'v1|%s|%s\n' "$name" "$hash" > "$temporary" ||
+  if ! printf 'v1|%s|%s\n' "$name" "$hash" >"$temporary" ||
     ! chmod 600 "$temporary" ||
     ! mv -- "$temporary" "$target"; then
     rm -f -- "$temporary" || true
@@ -340,14 +351,26 @@ read_installed_state() {
   STATE_HASH=""
   target="$(installed_state_file "$name")"
   [[ -e "$target" || -L "$target" ]] || return 0
-  [[ -f "$target" && ! -L "$target" ]] || { STATE_STATUS=invalid; return 0; }
-  mapfile -t state_lines < "$target"
-  (( ${#state_lines[@]} == 1 )) || { STATE_STATUS=invalid; return 0; }
+  [[ -f "$target" && ! -L "$target" ]] || {
+    STATE_STATUS=invalid
+    return 0
+  }
+  mapfile -t state_lines <"$target"
+  ((${#state_lines[@]} == 1)) || {
+    STATE_STATUS=invalid
+    return 0
+  }
   line="${state_lines[0]}"
-  [[ "$line" == *"|"* ]] || { STATE_STATUS=invalid; return 0; }
+  [[ "$line" == *"|"* ]] || {
+    STATE_STATUS=invalid
+    return 0
+  }
   version="${line%%|*}"
   remainder="${line#*|}"
-  [[ "$remainder" == *"|"* ]] || { STATE_STATUS=invalid; return 0; }
+  [[ "$remainder" == *"|"* ]] || {
+    STATE_STATUS=invalid
+    return 0
+  }
   stored_name="${remainder%%|*}"
   stored_hash="${remainder#*|}"
   [[ "$stored_hash" != *"|"* && "$version" == v1 &&
@@ -367,7 +390,7 @@ rollback_install() {
     return 1
   fi
 
-  if [[ "$remove_current" == 1 && ( -e "$destination" || -L "$destination" ) ]]; then
+  if [[ "$remove_current" == 1 && (-e "$destination" || -L "$destination") ]]; then
     if ! rm -rf -- "$destination"; then
       warn "could not remove the failed installation; recovery data remains at $backup"
       return 1
@@ -408,13 +431,13 @@ install_module() {
       file="${line%%|*}"
       mode="${line#*|}"
       info "would copy $file (mode $mode)"
-    done < "$source/manifest.tsv"
+    done <"$source/manifest.tsv"
     info "unlisted payload files will not be installed"
     info "dry-run complete; no files changed"
     return 0
   fi
 
-  (( EUID != 0 )) || die "refusing to install as root; run this from your desktop user"
+  ((EUID != 0)) || die "refusing to install as root; run this from your desktop user"
   acquire_lock
 
   [[ ! -L "$MODULE_ROOT" && ! -L "$destination" ]] ||
@@ -435,7 +458,7 @@ install_module() {
       rm -rf -- "$stage"
       die "could not stage manifest payload: $file"
     fi
-  done < "$source/manifest.tsv"
+  done <"$source/manifest.tsv"
 
   if ! backup="$(mktemp -d "$BACKUP_ROOT/$(date +%Y%m%d-%H%M%S)-XXXXXX")"; then
     rm -rf -- "$stage" || warn "could not remove staging directory after backup creation failed: $stage"
@@ -463,7 +486,7 @@ install_module() {
     die "could not verify installed module"
   }
 
-  if ! printf '%s|%s|%s\n' "$kind" "$name" "$hash" > "$backup/.manifest.tmp" ||
+  if ! printf '%s|%s|%s\n' "$kind" "$name" "$hash" >"$backup/.manifest.tmp" ||
     ! mv -- "$backup/.manifest.tmp" "$backup/manifest.tsv"; then
     rollback_install "$backup" "$destination" 1 || true
     die "could not write backup metadata; rollback was attempted"
@@ -489,7 +512,7 @@ restore_backup() {
   local line remainder displaced moved_current=0 moved_previous=0 rollback_ok=1
   local -a manifest_lines=()
 
-  (( EUID != 0 )) || die "refusing to restore as root; run this from your desktop user"
+  ((EUID != 0)) || die "refusing to restore as root; run this from your desktop user"
   if [[ "$dry_run" != 1 ]]; then
     acquire_lock
   fi
@@ -524,8 +547,8 @@ restore_backup() {
     ! -e "$backup/.restored" && ! -L "$backup/.restored" ]] ||
     die "backup is missing or has already been restored"
 
-  mapfile -t manifest_lines < "$backup/manifest.tsv"
-  (( ${#manifest_lines[@]} == 1 )) || die "invalid backup metadata"
+  mapfile -t manifest_lines <"$backup/manifest.tsv"
+  ((${#manifest_lines[@]} == 1)) || die "invalid backup metadata"
   line="${manifest_lines[0]}"
   [[ "$line" == *"|"* ]] || die "invalid backup metadata"
   kind="${line%%|*}"
@@ -577,7 +600,7 @@ restore_backup() {
 
   if [[ "$kind" == replace || "$kind" == remove ]]; then
     if ! mv -- "$backup/previous" "$destination"; then
-      if (( moved_current )); then
+      if ((moved_current)); then
         mv -- "$displaced" "$destination" ||
           warn "could not roll back the current module; recovery data remains at $displaced"
       fi
@@ -586,9 +609,9 @@ restore_backup() {
     moved_previous=1
   fi
 
-  if ! : > "$backup/.restored.tmp" ||
+  if ! : >"$backup/.restored.tmp" ||
     ! mv -- "$backup/.restored.tmp" "$backup/.restored"; then
-    if (( moved_previous )); then
+    if ((moved_previous)); then
       if mv -- "$destination" "$backup/previous"; then
         moved_previous=0
       else
@@ -596,7 +619,7 @@ restore_backup() {
         warn "could not put the previous module back into its backup"
       fi
     fi
-    if (( moved_current )); then
+    if ((moved_current)); then
       if mv -- "$displaced" "$destination"; then
         moved_current=0
       else
@@ -604,14 +627,14 @@ restore_backup() {
         warn "could not roll back the current module; recovery data remains at $displaced"
       fi
     fi
-    if (( rollback_ok )); then
+    if ((rollback_ok)); then
       rm -f -- "$backup/.restored.tmp" ||
         warn "restore rollback completed, but temporary metadata remains at $backup/.restored.tmp"
     fi
     die "could not mark the backup as restored; the restore was rolled back where possible"
   fi
 
-  if (( moved_current )); then
+  if ((moved_current)); then
     rm -rf -- "$displaced" || warn "restored successfully, but old installed files remain in $displaced"
   fi
 
@@ -635,7 +658,7 @@ uninstall_module() {
   local name="$1" force="$2" dry_run="$3"
   local destination backup hash
 
-  (( EUID != 0 )) || die "refusing to uninstall as root; run this from your desktop user"
+  ((EUID != 0)) || die "refusing to uninstall as root; run this from your desktop user"
   [[ "$name" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "invalid module name: $name"
   if [[ "$dry_run" == 1 ]]; then
     [[ -d "$MODULE_ROOT" && ! -L "$MODULE_ROOT" ]] ||
@@ -650,10 +673,10 @@ uninstall_module() {
 
   read_installed_state "$name"
   if [[ "$STATE_STATUS" != valid ]]; then
-    (( force )) || die "installed state for $name is missing or invalid; use --force to uninstall while preserving a backup"
+    ((force)) || die "installed state for $name is missing or invalid; use --force to uninstall while preserving a backup"
     warn "no valid installed-state record for $name; preserving it because --force was specified"
   elif [[ "$STATE_HASH" != "$hash" ]]; then
-    (( force )) || die "installed module $name was modified; inspect it or use --force"
+    ((force)) || die "installed module $name was modified; inspect it or use --force"
     warn "installed module $name was modified; the full directory will be kept in the backup"
   fi
 
@@ -668,7 +691,7 @@ uninstall_module() {
     rm -rf -- "$backup"
     die "could not move installed module into its backup"
   fi
-  if ! printf 'remove|%s|%s\n' "$name" "$hash" > "$backup/.manifest.tmp" ||
+  if ! printf 'remove|%s|%s\n' "$name" "$hash" >"$backup/.manifest.tmp" ||
     ! mv -- "$backup/.manifest.tmp" "$backup/manifest.tsv"; then
     mv -- "$backup/previous" "$destination" ||
       warn "could not roll back uninstall; recovery data remains at $backup/previous"
@@ -753,14 +776,20 @@ doctor() {
       integrity=unsafe-path
     fi
 
-    if [[ "$source_valid" != true || ( "$installed" == true && ( "$requirements_ok" != true || "$integrity" != clean ) ) ]]; then
+    if [[ "$source_valid" != true || ("$installed" == true && ("$requirements_ok" != true || "$integrity" != clean)) ]]; then
       overall_ok=0
     fi
     modules+=("{\"name\":$(json_quote "$name"),\"source_valid\":$source_valid,\"requirements_ok\":$requirements_ok,\"installed\":$installed,\"integrity\":$(json_quote "$integrity")}")
   done
 
-  if (( JSON_OUTPUT )); then
-    printf '{"schema_version":1,"ok":%s,"checks":[%s],"modules":[%s]}\n' "$([[ "$overall_ok" == 1 ]] && printf true || printf false)" "$(IFS=,; printf '%s' "${checks[*]}")" "$(IFS=,; printf '%s' "${modules[*]}")"
+  if ((JSON_OUTPUT)); then
+    printf '{"schema_version":1,"ok":%s,"checks":[%s],"modules":[%s]}\n' "$([[ "$overall_ok" == 1 ]] && printf true || printf false)" "$(
+      IFS=,
+      printf '%s' "${checks[*]}"
+    )" "$(
+      IFS=,
+      printf '%s' "${modules[*]}"
+    )"
   else
     printf 'DexFlux doctor\n'
     for command_name in "${core_commands[@]}"; do
@@ -794,24 +823,34 @@ doctor() {
       printf '%-22s %-8s %-12s %s\n' "$name" "$source_valid" "$requirements_ok" "$integrity"
     done
   fi
-  (( overall_ok == 1 ))
+  ((overall_ok == 1))
 }
 
 load_user_config
 configure_color
 
 action="help"
-if [[ "$#" -gt 0 ]]; then action="$1"; shift; fi
+if [[ "$#" -gt 0 ]]; then
+  action="$1"
+  shift
+fi
 
 case "$action" in
-  help|-h|--help)
+  help | -h | --help)
     usage
     ;;
   list)
     while [[ "$#" -gt 0 ]]; do
       case "$1" in
-        --json) JSON_OUTPUT=1; shift ;;
-        *) usage >&2; printf 'dexflux: error: unknown list option: %s\n' "$1" >&2; exit 2 ;;
+        --json)
+          JSON_OUTPUT=1
+          shift
+          ;;
+        *)
+          usage >&2
+          printf 'dexflux: error: unknown list option: %s\n' "$1" >&2
+          exit 2
+          ;;
       esac
     done
     list_modules
@@ -820,22 +859,31 @@ case "$action" in
     module=""
     while [[ "$#" -gt 0 ]]; do
       case "$1" in
-        --json) JSON_OUTPUT=1; shift ;;
+        --json)
+          JSON_OUTPUT=1
+          shift
+          ;;
         -*)
           usage >&2
           printf 'dexflux: error: unknown check option: %s\n' "$1" >&2
           exit 2
           ;;
         *)
-          [[ -z "$module" ]] || { usage >&2; exit 2; }
+          [[ -z "$module" ]] || {
+            usage >&2
+            exit 2
+          }
           module="$1"
           shift
           ;;
       esac
     done
-    [[ -n "$module" ]] || { usage >&2; exit 2; }
+    [[ -n "$module" ]] || {
+      usage >&2
+      exit 2
+    }
     if check_module "$module"; then
-      if (( JSON_OUTPUT )); then
+      if ((JSON_OUTPUT)); then
         printf '{"schema_version":1,"ok":true,"action":"check","module":'
         json_quote "$module"
         printf '}\n'
@@ -847,8 +895,15 @@ case "$action" in
   doctor)
     while [[ "$#" -gt 0 ]]; do
       case "$1" in
-        --json) JSON_OUTPUT=1; shift ;;
-        *) usage >&2; printf 'dexflux: error: unknown doctor option: %s\n' "$1" >&2; exit 2 ;;
+        --json)
+          JSON_OUTPUT=1
+          shift
+          ;;
+        *)
+          usage >&2
+          printf 'dexflux: error: unknown doctor option: %s\n' "$1" >&2
+          exit 2
+          ;;
       esac
     done
     doctor
@@ -859,16 +914,32 @@ case "$action" in
     while [[ "$#" -gt 0 ]]; do
       case "$1" in
         --module)
-          [[ "$#" -ge 2 ]] || { usage >&2; exit 2; }
-          [[ -z "$module" ]] || { usage >&2; exit 2; }
+          [[ "$#" -ge 2 ]] || {
+            usage >&2
+            exit 2
+          }
+          [[ -z "$module" ]] || {
+            usage >&2
+            exit 2
+          }
           module="$2"
           shift 2
           ;;
-        --dry-run) dry_run=1; shift ;;
-        *) usage >&2; printf 'dexflux: error: unknown install option: %s\n' "$1" >&2; exit 2 ;;
+        --dry-run)
+          dry_run=1
+          shift
+          ;;
+        *)
+          usage >&2
+          printf 'dexflux: error: unknown install option: %s\n' "$1" >&2
+          exit 2
+          ;;
       esac
     done
-    [[ -n "$module" ]] || { usage >&2; exit 2; }
+    [[ -n "$module" ]] || {
+      usage >&2
+      exit 2
+    }
     install_module "$module" "$dry_run"
     ;;
   uninstall)
@@ -878,17 +949,36 @@ case "$action" in
     while [[ "$#" -gt 0 ]]; do
       case "$1" in
         --module)
-          [[ "$#" -ge 2 ]] || { usage >&2; exit 2; }
-          [[ -z "$module" ]] || { usage >&2; exit 2; }
+          [[ "$#" -ge 2 ]] || {
+            usage >&2
+            exit 2
+          }
+          [[ -z "$module" ]] || {
+            usage >&2
+            exit 2
+          }
           module="$2"
           shift 2
           ;;
-        --force) force=1; shift ;;
-        --dry-run) dry_run=1; shift ;;
-        *) usage >&2; printf 'dexflux: error: unknown uninstall option: %s\n' "$1" >&2; exit 2 ;;
+        --force)
+          force=1
+          shift
+          ;;
+        --dry-run)
+          dry_run=1
+          shift
+          ;;
+        *)
+          usage >&2
+          printf 'dexflux: error: unknown uninstall option: %s\n' "$1" >&2
+          exit 2
+          ;;
       esac
     done
-    [[ -n "$module" ]] || { usage >&2; exit 2; }
+    [[ -n "$module" ]] || {
+      usage >&2
+      exit 2
+    }
     uninstall_module "$module" "$force" "$dry_run"
     ;;
   restore)
@@ -898,16 +988,33 @@ case "$action" in
     positional_seen=0
     while [[ "$#" -gt 0 ]]; do
       case "$1" in
-        --force) force=1; shift ;;
-        --dry-run) dry_run=1; shift ;;
-        latest|[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-*)
-          (( positional_seen == 0 )) || { usage >&2; exit 2; }
+        --force)
+          force=1
+          shift
+          ;;
+        --dry-run)
+          dry_run=1
+          shift
+          ;;
+        latest | [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-*)
+          ((positional_seen == 0)) || {
+            usage >&2
+            exit 2
+          }
           backup_id="$1"
           positional_seen=1
           shift
           ;;
-        -*) usage >&2; printf 'dexflux: error: unknown restore option: %s\n' "$1" >&2; exit 2 ;;
-        *) usage >&2; printf 'dexflux: error: invalid backup id: %s\n' "$1" >&2; exit 2 ;;
+        -*)
+          usage >&2
+          printf 'dexflux: error: unknown restore option: %s\n' "$1" >&2
+          exit 2
+          ;;
+        *)
+          usage >&2
+          printf 'dexflux: error: invalid backup id: %s\n' "$1" >&2
+          exit 2
+          ;;
       esac
     done
     restore_backup "$backup_id" "$force" "$dry_run"
