@@ -753,8 +753,24 @@ detect_module_integration() {
         else
           INTEGRATION_STATUS=external
         fi
-      elif [[ -e "$candidate" ]]; then
-        paths+=("$candidate")
+      else
+        # Recognize a user's default Quickshell configuration without treating
+        # an empty directory or unrelated named-config path as an integration.
+        for candidate in \
+          "$CONFIG_HOME/quickshell/shell.qml" \
+          "$CONFIG_HOME/quickshell/config.json" \
+          "$CONFIG_HOME/quickshell/GlobalStates.qml" \
+          "$CONFIG_HOME/quickshell/qml_color.json"; do
+          [[ -f "$candidate" || -L "$candidate" ]] && paths+=("$candidate")
+        done || true
+        if (("${#paths[@]}" > 0)); then
+          paths+=("$CONFIG_HOME/quickshell")
+        elif [[ -e "$CONFIG_HOME/quickshell" ]]; then
+          if [[ -d "$CONFIG_HOME/quickshell" ]] &&
+            find "$CONFIG_HOME/quickshell" -mindepth 1 -print -quit 2>/dev/null | read -r _; then
+            paths+=("$CONFIG_HOME/quickshell")
+          fi
+        fi
       fi
       ;;
     remind-rofi)
