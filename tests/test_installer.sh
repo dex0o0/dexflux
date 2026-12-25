@@ -38,10 +38,22 @@ if [[ "${1:-}" == -- ]]; then
   shift
 fi
 should_fail=0
+fail_marker="$DEXFLUX_FAIL_MARKER"
 case "${DEXFLUX_FAIL_MV:-}" in
   activate-stage)
     [[ "${1:-}" == "$DEXFLUX_MODULE_ROOT"/.stage.* &&
        "${2:-}" == "$DEXFLUX_MODULE_ROOT/sleep-manager" ]] && should_fail=1
+    ;;
+  activation-rollback)
+    if [[ "${1:-}" == "$DEXFLUX_MODULE_ROOT"/.stage.* &&
+          "${2:-}" == "$DEXFLUX_MODULE_ROOT/sleep-manager" ]]; then
+      should_fail=1
+      fail_marker="$DEXFLUX_FAIL_MARKER.stage"
+    elif [[ "${1:-}" == "$DEXFLUX_BACKUP_ROOT/"*"/previous" &&
+            "${2:-}" == "$DEXFLUX_MODULE_ROOT/sleep-manager" ]]; then
+      should_fail=1
+      fail_marker="$DEXFLUX_FAIL_MARKER.rollback"
+    fi
     ;;
   install-metadata)
     [[ "${1:-}" == "$DEXFLUX_BACKUP_ROOT/"*"/.manifest.tmp" &&
@@ -52,8 +64,8 @@ case "${DEXFLUX_FAIL_MV:-}" in
        "${2:-}" == "$DEXFLUX_BACKUP_ROOT/"*"/.restored" ]] && should_fail=1
     ;;
 esac
-if (( should_fail )) && [[ ! -e "$DEXFLUX_FAIL_MARKER" ]]; then
-  : > "$DEXFLUX_FAIL_MARKER"
+if (( should_fail )) && [[ ! -e "$fail_marker" ]]; then
+  : > "$fail_marker"
   exit 73
 fi
 exec "$DEXFLUX_REAL_MV" "$@"
@@ -218,6 +230,25 @@ unset DEXFLUX_FAIL_MV
 [[ "$(cat "$TARGET")" == "another original" ]]
 [[ "$(backup_count)" -eq "$BEFORE_BACKUPS" ]]
 assert_no_staging_dirs
+
+# If rollback itself fails, keep the previous module in the backup for recovery.
+rm -f "$DEXFLUX_FAIL_MARKER" "$DEXFLUX_FAIL_MARKER.stage" "$DEXFLUX_FAIL_MARKER.rollback"
+export DEXFLUX_FAIL_MV=activation-rollback
+if bash "$ROOT/install.sh" install --module sleep-manager; then
+  echo "installer did not report injected activation and rollback failures" >&2
+  exit 1
+fi
+unset DEXFLUX_FAIL_MV
+RECOVERY_BACKUP_ID="$(find "$DEXFLUX_BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %f\n' | sort -n | tail -n 1 | cut -d ' ' -f 2-)"
+RECOVERY_BACKUP="$DEXFLUX_BACKUP_ROOT/$RECOVERY_BACKUP_ID"
+[[ ! -e "$TARGET" ]]
+[[ -d "$RECOVERY_BACKUP/previous" && ! -L "$RECOVERY_BACKUP/previous" ]]
+[[ "$(cat "$RECOVERY_BACKUP/previous/SleepAction.sh")" == "another original" ]]
+[[ "$(backup_count)" -eq "$((BEFORE_BACKUPS + 1))" ]]
+assert_no_staging_dirs
+"$DEXFLUX_REAL_MV" -- "$RECOVERY_BACKUP/previous" "$DEXFLUX_MODULE_ROOT/sleep-manager"
+rm -rf -- "$RECOVERY_BACKUP"
+[[ "$(cat "$TARGET")" == "another original" ]]
 
 # Metadata failure after activation must not discard the previous module.
 rm -f "$DEXFLUX_FAIL_MARKER"
