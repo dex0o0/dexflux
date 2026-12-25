@@ -15,7 +15,30 @@ local scriptsDir = Home .. "/.config/hypr/scripts"
 local UserScripts = Home .. "/.config/hypr/UserScripts"
 local UserConfigs = Home .. "/.config/hypr/UserConfigs"
 local dataHome = os.getenv("XDG_DATA_HOME") or (Home .. "/.local/share")
+local dataHome = os.getenv("XDG_DATA_HOME") or (Home .. "/.local/share")
+if dataHome:sub(1, 1) ~= "/" then
+    dataHome = Home .. "/.local/share"
+end
+local configHome = os.getenv("XDG_CONFIG_HOME")
+if not configHome or configHome == "" or configHome:sub(1, 1) ~= "/" then
+    configHome = Home .. "/.config"
+end
 local managedScriptsDir = dataHome .. "/dexflux/modules/personal-scripts/scripts"
+
+local quickshellLauncher = dataHome .. "/dexflux/modules/quickshell/quickshell.sh"
+local quickshellShell = configHome .. "/quickshell/dexflux/shell.qml"
+
+local function quickshellIsConfigured()
+    local launcherFile = io.open(quickshellLauncher, "r")
+    local shellFile = io.open(quickshellShell, "r")
+    if launcherFile then launcherFile:close() end
+    if shellFile then shellFile:close() end
+    return launcherFile ~= nil and shellFile ~= nil
+end
+
+local function shellQuote(value)
+    return "'" .. value:gsub("'", "'\"'\"'") .. "'"
+end
 
 local function managedOrLegacyScript(name)
     local managedPath = managedScriptsDir .. "/" .. name
@@ -210,7 +233,17 @@ hl.bind(
 -- Removed binds
 
 -- Restored personal keybinds (Dex)
-hl.bind("SUPER + A", hl.dsp.exec_cmd("qs ipc call overview toggle"), { description = "Quickshell Overview" })
+
+if quickshellIsConfigured() then
+    local quickshellIpc = shellQuote(quickshellLauncher) .. " ipc "
+    hl.bind("SUPER + A", hl.dsp.exec_cmd(quickshellIpc .. "overview toggle"), {
+        description = "DexFlux Quickshell Overview",
+    })
+    hl.bind("SUPER + SHIFT + V", hl.dsp.exec_cmd(quickshellIpc .. "spectrum toggle"), {
+        description = "Toggle DexFlux Audio Spectrum",
+    })
+end
+-- Quickshell shortcuts are registered below only when the DexFlux config is linked.
 
 hl.bind("SUPER + W", hl.dsp.exec_cmd("skwd-wall-v2"))
 
@@ -229,11 +262,7 @@ hl.bind("SUPER + ALT + B", hl.dsp.exec_cmd(scriptsDir .. "/WaybarLayout.sh"), { 
 -- bind = CTRL SHIFT, G, exec, pkill glava || glava
 hl.bind("SUPER + CTRL + SHIFT + G", hl.dsp.exec_cmd("pkill glava || glava"), { description = "Glava" })
 
-hl.bind(
-	"SUPER + SHIFT + V",
-	hl.dsp.exec_cmd("qs ipc call spectrum toggle"),
-	{ description = "Toggle Audio Spectrum Visualizer" }
-)
+
 
 hl.bind(
 	"SUPER + SHIFT + slash",
