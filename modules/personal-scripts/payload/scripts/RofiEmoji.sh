@@ -1869,3 +1869,4 @@ ycap  symbol blue-square twitter
 🫧 bubbles soap fun carbonation sparkling
 🪪 identification card document
 🟰 heavy equals sign math
+DEXFLUX_EMOJI_DATA

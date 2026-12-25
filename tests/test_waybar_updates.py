@@ -1,6 +1,9 @@
 import importlib.util
-from pathlib import Path
+import os
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULE_PATH = ROOT / "modules/waybar-updates/payload/waybar-updates.py"
@@ -11,6 +14,14 @@ SPEC.loader.exec_module(module)
 
 
 class WaybarUpdateTests(unittest.TestCase):
+    def test_relative_xdg_cache_home_falls_back_to_home_cache(self):
+        with tempfile.TemporaryDirectory(prefix="dexflux-waybar-") as temporary:
+            home = Path(temporary)
+            with patch.dict(
+                os.environ, {"HOME": str(home), "XDG_CACHE_HOME": "relative-cache"}
+            ):
+                self.assertEqual(module.cache_directory(), home / ".cache" / "dexflux")
+
     def test_exit_code_two_means_up_to_date(self):
         result = module.classify_result(2, "", "")
         self.assertEqual(result["class"], "updated")

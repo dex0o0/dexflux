@@ -7,11 +7,11 @@ import argparse
 import fcntl
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import time
+from pathlib import Path
 
 CACHE_TTL_SECONDS = 300
 CHECK_TIMEOUT_SECONDS = 90
@@ -25,12 +25,16 @@ def classify_result(returncode: int, stdout: str, stderr: str) -> dict[str, str]
     packages = [line.strip() for line in stdout.splitlines() if line.strip()]
     hint = "\nLeft click: open your updater · Right click: refresh status"
     if returncode == 2:
-        return payload("✓", "Official repository packages are up to date." + hint, "updated")
+        return payload(
+            "✓", "Official repository packages are up to date." + hint, "updated"
+        )
     if returncode != 0:
         detail = stderr.strip() or f"checkupdates exited with status {returncode}"
         return payload("!", "Update check failed: " + detail[:400] + hint, "error")
     if not packages:
-        return payload("✓", "Official repository packages are up to date." + hint, "updated")
+        return payload(
+            "✓", "Official repository packages are up to date." + hint, "updated"
+        )
 
     listing = "\n".join(packages[:20])
     if len(packages) > 20:
@@ -41,7 +45,9 @@ def classify_result(returncode: int, stdout: str, stderr: str) -> dict[str, str]
 def query_status() -> dict[str, str]:
     executable = shutil.which("checkupdates")
     if executable is None:
-        return payload("?", "Install pacman-contrib to enable checkupdates.", "unavailable")
+        return payload(
+            "?", "Install pacman-contrib to enable checkupdates.", "unavailable"
+        )
 
     try:
         result = subprocess.run(
@@ -62,8 +68,13 @@ def query_status() -> dict[str, str]:
 def cache_directory() -> Path:
     override = os.environ.get("DEXFLUX_CACHE_DIR")
     if override:
-        return Path(override).expanduser()
-    base = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")).expanduser()
+        custom = Path(override).expanduser()
+        if custom.is_absolute():
+            return custom
+    override = os.environ.get("XDG_CACHE_HOME")
+    base = Path(override).expanduser() if override else Path.home() / ".cache"
+    if not base.is_absolute():
+        base = Path.home() / ".cache"
     return base / "dexflux"
 
 

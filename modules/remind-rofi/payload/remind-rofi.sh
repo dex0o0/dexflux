@@ -2,7 +2,9 @@
 set -Eeuo pipefail
 
 REMIND_BIN="${DEXFLUX_REMIND_BIN:-$HOME/.local/bin/remind}"
-THEME="${DEXFLUX_REMIND_THEME:-${XDG_CONFIG_HOME:-$HOME/.config}/rofi/remind.rasi}"
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+[[ "$CONFIG_HOME" == /* ]] || CONFIG_HOME="$HOME/.config"
+THEME="${DEXFLUX_REMIND_THEME:-$CONFIG_HOME/rofi/remind.rasi}"
 
 notify() {
   notify-send -a DexFlux "Remind" "$1" || true

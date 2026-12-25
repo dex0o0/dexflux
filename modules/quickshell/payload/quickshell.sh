@@ -4,6 +4,7 @@ set -euo pipefail
 MODULE_ROOT="$(cd -- "$(dirname -- "$0")" && pwd -P)"
 SOURCE_DIR="$MODULE_ROOT/quickshell"
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+[[ "$CONFIG_HOME" == /* ]] || CONFIG_HOME="$HOME/.config"
 QUICKSHELL_HOME="$CONFIG_HOME/quickshell"
 LINK_PATH="$QUICKSHELL_HOME/dexflux"
 USER_CONFIG_HOME="$CONFIG_HOME/dexflux/quickshell"

@@ -6,13 +6,19 @@ PINNED_COMMIT="a3d7ce1d2119b6e0cb4d4ebe4d26e04e370ed939"
 BINARIES=(rofi-search brightness-control remind remind-daemon)
 THEMES=(config-search.rasi config-brightness.rasi remind.rasi)
 
-CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}/dexflux"
+CACHE_BASE="${XDG_CACHE_HOME:-$HOME/.cache}"
+CONFIG_BASE="${XDG_CONFIG_HOME:-$HOME/.config}"
+STATE_BASE="${XDG_STATE_HOME:-$HOME/.local/state}"
+[[ "$CACHE_BASE" == /* ]] || CACHE_BASE="$HOME/.cache"
+[[ "$CONFIG_BASE" == /* ]] || CONFIG_BASE="$HOME/.config"
+[[ "$STATE_BASE" == /* ]] || STATE_BASE="$HOME/.local/state"
+CACHE_HOME="$CACHE_BASE/dexflux"
 SOURCE_DIR="${DEXFLUX_HYPRTOOLS_SOURCE:-$CACHE_HOME/hyprtools-source}"
 BUILD_DIR="$CACHE_HOME/hyprtools-target"
 BIN_DIR="$HOME/.local/bin"
-ROFI_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/rofi"
-SERVICE_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
-BACKUP_ROOT="${XDG_STATE_HOME:-$HOME/.local/state}/dexflux/hyprtools-backups"
+ROFI_DIR="$CONFIG_BASE/rofi"
+SERVICE_DIR="$CONFIG_BASE/systemd/user"
+BACKUP_ROOT="$STATE_BASE/dexflux/hyprtools-backups"
 
 die() { printf 'dexflux-hyprtools: error: %s\n' "$*" >&2; exit 1; }
 info() { printf 'dexflux-hyprtools: %s\n' "$*"; }
@@ -21,15 +27,11 @@ warn() { printf 'dexflux-hyprtools: warning: %s\n' "$*" >&2; }
 refuse_symlink_paths() {
   local candidate
   for candidate in \
-    "$HOME/.local" "$HOME/.local/bin" "$HOME/.local/state" \
-    "$HOME/.local/state/dexflux" "$HOME/.cache" "$HOME/.config" \
-    "${XDG_CACHE_HOME:-$HOME/.cache}" "${XDG_CONFIG_HOME:-$HOME/.config}" \
-    "${XDG_STATE_HOME:-$HOME/.local/state}" "$BIN_DIR" "$CACHE_HOME" \
-    "$SOURCE_DIR" "$BUILD_DIR" "$BACKUP_ROOT" "$ROFI_DIR" "$SERVICE_DIR"; do
+    "$HOME/.local" "$BIN_DIR" "$CACHE_BASE" "$CONFIG_BASE" "$STATE_BASE" \
+    "$CACHE_HOME" "$SOURCE_DIR" "$BUILD_DIR" "$BACKUP_ROOT" "$ROFI_DIR" "$SERVICE_DIR"; do
     [[ ! -L "$candidate" ]] || die "refusing symlinked path: $candidate"
   done
 }
-
 usage() {
   cat <<'USAGE'
 Build and install the pinned HyprTools source without replacing desktop configs.

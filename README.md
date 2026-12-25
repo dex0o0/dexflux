@@ -30,10 +30,9 @@ Implemented opt-in modules (9):
   user-local wallpaper path, with explicit optional Wallust refresh.
 - **waybar-updates** — read-only official repository update status for Waybar.
 
-All nine modules are opt-in. The merged baseline includes the initial
-foundation, installer hardening, personal integrations, and the Rofi theme
-cleanup (PRs #1–#11). Core Foundation is not yet complete; the remaining work
-and its exit criteria are tracked in [`todo.md`](todo.md).
+All nine modules are opt-in. The merged baseline includes the initial foundation, installer hardening,
+personal integrations, Rofi cleanup, and the documentation refresh (PRs
+#1–#12). Core Foundation is implemented in [PR #13](https://github.com/dex0o0/dexflux/pull/13). Its Ubuntu tests, clean Arch tests, and quality gates passed in [CI run #51767234527](https://github.com/dex0o0/dexflux/actions/runs/51767234527); only the maintained-desktop smoke test remains before the phase can be closed. Track the final check in [`todo.md`](todo.md).
 
 ## Design principles
 
@@ -41,21 +40,26 @@ and its exit criteria are tracked in [`todo.md`](todo.md).
   startup, monitor, or workspace configuration automatically.
 - **Modular:** install one selected feature at a time.
 - **Reversible:** keep a backup before replacing a previously installed DexFlux
-  module and refuse to overwrite post-install user edits during restore unless
-  `--force` is explicitly provided.
+  module, detect post-install changes, and require explicit `--force` before
+  replacing a modified installation during restore or uninstall.
 - **Hardware-conscious:** never assume GPU, monitor, swap, resume, or power
   capabilities.
 - **Auditable:** provide checks, dry-run mode, tests, and readable scripts.
 - **User-local:** install module files only under
-  `~/.local/share/dexflux/modules/`.
+  `${XDG_DATA_HOME:-$HOME/.local/share}/dexflux/modules/`.
 
 ## Installer
 
 ~~~bash
 ./install.sh list
+./install.sh list --json
 ./install.sh check sleep-manager
+./install.sh check sleep-manager --json
+./install.sh doctor
+./install.sh doctor --json
 ./install.sh install --module sleep-manager --dry-run
 ./install.sh install --module sleep-manager
+./install.sh uninstall --module sleep-manager --dry-run
 ./install.sh restore latest --dry-run
 ~~~
 
@@ -73,7 +77,31 @@ read/write/execute bits; setuid, setgid, and sticky bits are rejected.
 Backup metadata is validated before restore. Restore refuses symlinked backup
 directories and symlinked `previous` payloads, checks whether the installed
 module changed, and stages the current installation so a failed replacement
-can be rolled back.
+can be rolled back. Uninstall moves the complete module into a recoverable
+backup and refuses untracked or modified installs unless `--force` is explicit.
+A SHA-256 installed-state record lets `doctor` and uninstall detect edits after
+installation. DexFlux serializes its own install/restore/uninstall operations
+with `flock` and requires module data and backup state to share a filesystem so
+activation and rollback use atomic renames.
+
+### XDG paths and configuration
+
+The CLI honours absolute `XDG_DATA_HOME`, `XDG_STATE_HOME`, `XDG_CONFIG_HOME`,
+and `XDG_CACHE_HOME` values. Relative values fall back to the standard
+per-user defaults. Backups and installed-integrity records live under
+`$XDG_STATE_HOME/dexflux/`; optional CLI settings live at
+`$XDG_CONFIG_HOME/dexflux/config`. The installer never creates or rewrites the
+configuration file. See [`docs/config.example`](docs/config.example), the
+[CLI contract](docs/cli-contract.md), and [compatibility notes](docs/compatibility.md).
+
+`doctor` is read-only. It checks core command availability, XDG path safety,
+the optional CLI config, repository module manifests and payloads, module
+requirements, and integrity records for installed modules. Machine-readable
+`list --json`, `check --json`, and `doctor --json` use schema version 1.
+
+See the [module manifest specification](docs/module-manifest.md) and
+[installer trust model](docs/installer-threat-model.md) for path validation,
+recovery boundaries, and explicit threat-model limitations.
 
 ## HyprTools integration
 
@@ -87,8 +115,8 @@ Install the wrapper, inspect the build plan, then explicitly build/install:
 
 ~~~bash
 ./install.sh install --module hyprtools
-~/.local/share/dexflux/modules/hyprtools/hyprtools.sh install --dry-run
-~/.local/share/dexflux/modules/hyprtools/hyprtools.sh install
+"${XDG_DATA_HOME:-$HOME/.local/share}/dexflux/modules/hyprtools/hyprtools.sh" install --dry-run
+"${XDG_DATA_HOME:-$HOME/.local/share}/dexflux/modules/hyprtools/hyprtools.sh" install
 ~~~
 
 Existing binaries and Rofi themes are preserved by default. Replacing existing
@@ -99,14 +127,16 @@ is not enabled unless explicitly requested with `--enable-service`.
 
 The `wallpaper-sync` module reads the currently focused monitor's Awww cache,
 detects the cache version from the directory layout, and publishes a stable
-symlink under `~/.local/state/dexflux/wallpaper/current`. Wallust refresh is
+symlink under `$XDG_STATE_HOME/dexflux/wallpaper/current` (default:
+`~/.local/state/dexflux/wallpaper/current`). Wallust refresh is
 available only through the explicit `--wallust` option. It does not change the
 wallpaper, modify startup behavior, or rewrite Rofi/Hyprland configuration.
 
 ~~~bash
 ./install.sh install --module wallpaper-sync
-~/.local/share/dexflux/modules/wallpaper-sync/wallpaper-sync.sh --dry-run
-~/.local/share/dexflux/modules/wallpaper-sync/wallpaper-sync.sh --wallust
+MODULE_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/dexflux/modules"
+"$MODULE_HOME/wallpaper-sync/wallpaper-sync.sh" --dry-run
+"$MODULE_HOME/wallpaper-sync/wallpaper-sync.sh" --wallust
 ~~~
 
 ## Hyprland configuration migration
@@ -122,7 +152,8 @@ opt-in source collection.
 ~~~
 
 Files are kept under
-`~/.local/share/dexflux/modules/hyprland-config/`. Installation does not
+`$XDG_DATA_HOME/dexflux/modules/hyprland-config/` (default:
+`~/.local/share/dexflux/modules/hyprland-config/`). Installation does not
 replace `~/.config/hypr`, select an active entrypoint, enable keybindings,
 start services, or change monitor/workspace configuration. Review the
 [Hyprland migration audit](docs/hyprland-config-audit.md) before manually
@@ -141,7 +172,8 @@ The `personal-scripts` module ports the active script files from the private
 ~~~
 
 Files are installed under
-`~/.local/share/dexflux/modules/personal-scripts/`, preserving the original
+`$XDG_DATA_HOME/dexflux/modules/personal-scripts/` (default:
+`~/.local/share/dexflux/modules/personal-scripts/`), preserving the original
 `scripts/`, `UserScripts/`, and Hyprlock helper folders where practical.
 This is an independent copy: it does not move or delete the originals, change
 existing keybinds, create startup entries, or rewrite any desktop configuration.
@@ -173,9 +205,10 @@ Hyprland keybinds.
 ./install.sh check quickshell
 ./install.sh install --module quickshell --dry-run
 ./install.sh install --module quickshell
-~/.local/share/dexflux/modules/quickshell/quickshell.sh link --dry-run
-~/.local/share/dexflux/modules/quickshell/quickshell.sh link
-~/.local/share/dexflux/modules/quickshell/quickshell.sh launch
+MODULE_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/dexflux/modules"
+"$MODULE_HOME/quickshell/quickshell.sh" link --dry-run
+"$MODULE_HOME/quickshell/quickshell.sh" link
+"$MODULE_HOME/quickshell/quickshell.sh" launch
 ~~~
 
 The helper creates a named config link at ~/.config/quickshell/dexflux and
@@ -236,10 +269,11 @@ See [the personal configuration audit](docs/my-hyprflux-audit.md) and
 ## Roadmap
 
 The implementation plan, phase exit criteria, outstanding work, and
-development workflow are tracked in [`todo.md`](todo.md). The next milestone
-is to finish the remaining Core Foundation work before expanding the Wallpaper
-Provider, per-monitor visualizer palettes, Network Inspector, and Smart Power
-Profiles.
+development workflow are tracked in [`todo.md`](todo.md). Core Foundation now
+has an XDG-aware CLI, read-only diagnostics, a versioned machine interface,
+manifest and threat-model documentation, and backup-based uninstall. Its
+remaining closeout gates are automated CI (including a clean Arch runner) and
+manual verification on a maintained desktop.
 
 ## Development
 
@@ -249,10 +283,14 @@ Run tests with:
 bash tests/run.sh
 ~~~
 
-The complete CI suite passed on the PR #11 merge candidate. The Rofi test suite
-performs static and regression checks; its real `-dump-theme` parser check is
-skipped when Rofi is not installed on the runner. A desktop smoke test with
-Rofi (and optional `rofi-calc`/Qalculate) is still required.
+CI runs the integration suite on Ubuntu and clean Arch Linux, plus ShellCheck
+(error severity), `shfmt` on the core CLI, Ruff lint/format checks for maintained
+Python sources, and mypy on the Waybar helper. All three jobs passed in
+[CI run #51767234527](https://github.com/dex0o0/dexflux/actions/runs/51767234527).
+The Rofi test suite performs static and regression checks; its real `-dump-theme`
+parser check is skipped when Rofi is not installed on the runner. A maintained-
+desktop smoke test with Rofi (and optional `rofi-calc`/Qalculate) and the live
+Quickshell configuration remains required before closing Phase 1.
 
 Each module has its own README with install and manual integration notes.
 The reminder UI needs the `remind` CLI built by the optional HyprTools module.

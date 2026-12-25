@@ -22,9 +22,9 @@ DexFlux is an enhancement layer, not a distribution installer or a replacement f
 
 ## Current repository status
 
-**Snapshot:** 2026-12-25, after PR [#11](https://github.com/dex0o0/dexflux/pull/11) was merged.
+**Snapshot:** 2026-12-25, after PR [#12](https://github.com/dex0o0/dexflux/pull/12) was merged; Phase 1 implementation is in [PR #13](https://github.com/dex0o0/dexflux/pull/13).
 
-- [x] PRs **#1–#11 are merged** into `master`; there are no open PRs at this snapshot.
+- [x] PRs **#1–#12 are merged** into `master`; Phase 1 is implemented on the open review branch `feat/core-foundation-completion` (PR #13).
 - [x] The repository contains **9 opt-in modules**: `hyprland-config`,
   `hyprtools`, `personal-scripts`, `quickshell`, `remind-rofi`,
   `rofi-config`, `sleep-manager`, `wallpaper-sync`, and
@@ -51,9 +51,13 @@ DexFlux is an enhancement layer, not a distribution installer or a replacement f
 - [x] PR #11's full CI suite passed: 25 Python unit tests plus the repository
   integration checks. The real Rofi parser check was skipped because Rofi was
   not installed on the runner; desktop-level visual testing is still needed.
-- [ ] **Core Foundation is not complete.** Finish the remaining installer,
-  XDG, diagnostics, CLI-contract, and quality-gate items in Phase 1 before
-  treating the foundation as stable.
+- [x] **Core Foundation implementation and automated validation:** PR #13 adds
+  XDG-aware paths, Manifest v1, backup-based uninstall, read-only doctor, a
+  versioned JSON contract, threat-model documentation, expanded regression
+  tests, and CI quality gates. Ubuntu integration tests, clean Arch tests, and
+  quality checks all passed in [CI run #51767234527](https://github.com/dex0o0/dexflux/actions/runs/51767234527).
+- [ ] **Final desktop smoke test:** verify the CLI on the maintained Arch setup
+  and perform Rofi/Quickshell session checks before considering Phase 1 closed.
 
 The project is an add-on layer for an already working Arch Linux + Hyprland
 system. Packaging a configuration does not activate it or replace the user's
@@ -72,34 +76,33 @@ live setup.
 - [x] Validate backup metadata and protect user-modified installed files during restore.
 - [x] Add failure-injection tests for staging, backup creation, module activation, metadata writes, and restore rollback (PR [#6](https://github.com/dex0o0/dexflux/pull/6)).
 - [x] Add regression coverage for malformed entries, traversal, symlinked paths, special modes, and restore rollback.
-- [ ] Review remaining race/symlink edge cases around filesystem operations; document the remaining threat model.
-- [ ] Define and test a stable module manifest format, including nested payload paths and optional metadata.
-- [ ] Add safe uninstall support with modified-file detection and an explicit force option.
+- [x] Review race/symlink boundaries and document the threat model, including the explicit same-user TOCTOU limitation (`docs/installer-threat-model.md`).
+- [x] Define Manifest v1 and test comments, nested paths, spaces, optional module metadata, malformed rows, traversal, and symlinked parents (`docs/module-manifest.md`).
+- [x] Add backup-based uninstall with SHA-256 modification detection, explicit `--force`, and restore support.
 
 ### XDG and configuration
 
-- [ ] Respect `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`, and `XDG_CACHE_HOME` consistently.
-- [ ] Centralize path resolution so modules do not hardcode `~/.local`, `~/.config`, or `~/.cache`.
-- [ ] Add a documented user configuration file with safe defaults and validation.
+- [x] Respect absolute `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`, and `XDG_CACHE_HOME` values in the core CLI; relative values fall back to standard per-user defaults.
+- [x] Audit first-party module helpers and normalize relative XDG values in Quickshell, Wallpaper Sync, HyprTools, Remind Rofi, and Waybar. The compatibility `personal-scripts` and `hyprland-config` payloads intentionally retain upstream/user-specific paths; `~/.local/bin` remains the conventional executable destination because the XDG Base Directory spec has no bin directory variable.
+- [x] Add a documented `$XDG_CONFIG_HOME/dexflux/config` file with validation and a safe default (`docs/config.example`).
 
 ### Diagnostics and CLI
 
-- [ ] Implement `dexflux doctor` as a diagnostic-only command: inspect dependencies, session details, integrations, permissions, and module health without changing the system.
-- [ ] Standardize CLI help, exit codes, error messages, logging, and machine-readable output.
-- [ ] Provide JSON output for commands intended for integrations, with a versioned output contract.
-- [ ] Keep dry-run/check modes available for every command that can change system or user state.
+- [x] Implement read-only `doctor` for core command availability, XDG path safety, user configuration, source manifests/payloads, module requirements, and installed-module integrity. Session-specific and external integration probes are deliberately deferred until those integrations expose stable read-only APIs.
+- [x] Standardize core CLI help, syntax/operational exit codes, error messages, and progress/warning streams.
+- [x] Provide versioned JSON output (`schema_version: 1`) for `list`, `check`, and `doctor`; document the consumer contract in `docs/cli-contract.md`.
+- [x] Provide `--dry-run` for core install, uninstall, and restore mutations; `check` remains read-only.
 
 ### Quality gates
 
-- [ ] Expand unit and integration tests, including failure and recovery paths.
-- [ ] Add ShellCheck and formatting checks to CI; add Python lint/type checks where applicable.
-- [ ] Fix and test the unterminated `DEXFLUX_EMOJI_DATA` here-document in
-  `modules/personal-scripts/payload/scripts/RofiEmoji.sh`; the merged CI run
-  currently emits a Bash end-of-file warning for this file.
-- [ ] Test on a clean Arch Linux environment as well as the development machine.
-- [ ] Document supported dependencies and the minimum supported Hyprland/Awww versions.
+- [x] Expand unit and integration tests for custom/relative XDG paths, read-only JSON diagnostics, Manifest v1 nested/spaced paths, modified-module uninstall, backup restore, and Waybar path resolution.
+- [x] Add ShellCheck, `shfmt`, Ruff lint/format, and mypy quality gates to CI.
+- [x] Close the `DEXFLUX_EMOJI_DATA` here-document in `RofiEmoji.sh`; the repository-wide `bash -n` pass now checks this file too.
+- [x] Pass the clean Arch Linux CI job and the Ubuntu integration job; all quality gates also pass in [CI run #51767234527](https://github.com/dex0o0/dexflux/actions/runs/51767234527).
+- [ ] Verify the changes on the maintained desktop, including a Rofi parser/visual check and the existing Quickshell configuration.
+- [x] Document core runtime requirements and Hyprland API baseline in `docs/compatibility.md`. Awww cache layouts remain best-effort; a minimum certified Awww version is not claimed until real cache fixtures are collected.
 
-**Phase exit criteria:** a failed install or restore must not silently destroy the previous working state; diagnostics must be read-only; paths and module contracts must be predictable.
+**Phase exit criteria:** core installer transactions are backup/rollback based and serialized; uninstall detects modifications; diagnostics are read-only; XDG paths and Manifest v1 are documented and tested. Ubuntu and clean Arch CI plus all quality gates are green. The only remaining closeout item is the maintained-desktop smoke test.
 
 ---
 
@@ -228,6 +231,10 @@ Tasks:
 - [ ] Review permissions, filesystem boundaries, network changes, and service behavior.
 - [ ] Define compatibility policy and release/versioning rules.
 - [ ] Prepare a `v1.0.0` release only after all required checks pass.
+
+## Phase 1 closeout status
+
+The implementation checklist above is complete in PR #13. The Ubuntu integration suite, clean Arch Linux job, ShellCheck, shfmt, Ruff, and mypy all pass in CI run #51767234527. The phase is not considered closed until the maintained Hyprland desktop smoke test is recorded; real Rofi parser/visual checks and the live Quickshell session cannot be inferred from headless CI.
 
 ## Development workflow
 

@@ -1,0 +1,6 @@
+# DexFlux user CLI settings
+# Install manually as:
+#   $XDG_CONFIG_HOME/dexflux/config
+#
+# Supported values: auto, always, never
+color=auto
