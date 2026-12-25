@@ -4,3 +4,4 @@ jq
 strings
 rg
 realpath
+python3
