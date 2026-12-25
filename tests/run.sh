@@ -17,5 +17,6 @@ bash tests/test_hyprtools.sh
 bash tests/test_wallpaper_sync.sh
 bash tests/test_personal_scripts.sh
 bash tests/test_quickshell.sh
+bash tests/test_rofi_config.sh
 
 echo "all DexFlux tests passed"

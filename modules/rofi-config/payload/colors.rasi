@@ -1,0 +1,13 @@
+/* HyprTools — Shared Colors */
+
+* {
+    bg:           #171717;
+    bg-alt:       #222222;
+    fg:           #dedede;
+    muted:        #858585;
+    accent:       #d99b52;
+    border-color: #45403a;
+
+    background-color: transparent;
+    text-color: @fg;
+}
