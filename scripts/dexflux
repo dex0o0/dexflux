@@ -682,10 +682,7 @@ doctor() {
   done
 
   if (( JSON_OUTPUT )); then
-    printf '{"schema_version":1,"ok":%s,"checks":[%s],"modules":[%s]}\n' \\
-      "$([[ "$overall_ok" == 1 ]] && printf true || printf false)" \\
-      "$(IFS=,; printf '%s' "${checks[*]}")" \\
-      "$(IFS=,; printf '%s' "${modules[*]}")"
+    printf '{"schema_version":1,"ok":%s,"checks":[%s],"modules":[%s]}\n' "$([[ "$overall_ok" == 1 ]] && printf true || printf false)" "$(IFS=,; printf '%s' "${checks[*]}")" "$(IFS=,; printf '%s' "${modules[*]}")"
   else
     printf 'DexFlux doctor\n'
     for command_name in "${core_commands[@]}"; do
