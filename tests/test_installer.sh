@@ -23,6 +23,60 @@ printf '#!/usr/bin/env bash\nexit 0\n' > "$TEMP/bin/busctl"
 printf '#!/usr/bin/env bash\nexit 0\n' > "$TEMP/bin/systemctl"
 chmod +x "$TEMP/bin/"*
 
+# Preserve the real utility paths before installing one-shot fault injectors.
+export DEXFLUX_REAL_MV="$(command -v mv)"
+export DEXFLUX_REAL_INSTALL="$(command -v install)"
+export DEXFLUX_REAL_MKTEMP="$(command -v mktemp)"
+export DEXFLUX_MODULE_ROOT="$HOME/.local/share/dexflux/modules"
+export DEXFLUX_BACKUP_ROOT="$HOME/.local/state/dexflux/backups"
+export DEXFLUX_FAIL_MARKER="$TEMP/fault-injector-fired"
+
+cat > "$TEMP/bin/mv" <<'MV_WRAPPER'
+#!/usr/bin/env bash
+set -euo pipefail
+should_fail=0
+case "${DEXFLUX_FAIL_MV:-}" in
+  activate-stage)
+    [[ "${1:-}" == "$DEXFLUX_MODULE_ROOT"/.stage.* &&
+       "${2:-}" == "$DEXFLUX_MODULE_ROOT/sleep-manager" ]] && should_fail=1
+    ;;
+  install-metadata)
+    [[ "${1:-}" == "$DEXFLUX_BACKUP_ROOT/"*"/.manifest.tmp" &&
+       "${2:-}" == "$DEXFLUX_BACKUP_ROOT/"*"/manifest.tsv" ]] && should_fail=1
+    ;;
+  restore-metadata)
+    [[ "${1:-}" == "$DEXFLUX_BACKUP_ROOT/"*"/.restored.tmp" &&
+       "${2:-}" == "$DEXFLUX_BACKUP_ROOT/"*"/.restored" ]] && should_fail=1
+    ;;
+esac
+if (( should_fail )) && [[ ! -e "$DEXFLUX_FAIL_MARKER" ]]; then
+  : > "$DEXFLUX_FAIL_MARKER"
+  exit 73
+fi
+exec "$DEXFLUX_REAL_MV" "$@"
+MV_WRAPPER
+
+cat > "$TEMP/bin/install" <<'INSTALL_WRAPPER'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "${DEXFLUX_FAIL_INSTALL:-}" == staging ]]; then
+  exit 73
+fi
+exec "$DEXFLUX_REAL_INSTALL" "$@"
+INSTALL_WRAPPER
+
+cat > "$TEMP/bin/mktemp" <<'MKTEMP_WRAPPER'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "${DEXFLUX_FAIL_MKTEMP:-}" == backup &&
+      "${1:-}" == -d &&
+      "${2:-}" == "$DEXFLUX_BACKUP_ROOT/"* ]]; then
+  exit 73
+fi
+exec "$DEXFLUX_REAL_MKTEMP" "$@"
+MKTEMP_WRAPPER
+chmod +x "$TEMP/bin/mv" "$TEMP/bin/install" "$TEMP/bin/mktemp"
+
 TARGET="$HOME/.local/share/dexflux/modules/sleep-manager/SleepAction.sh"
 
 # Dry-run must not create the installation target.
@@ -114,4 +168,84 @@ mv "$LATEST_BACKUP/previous.saved" "$LATEST_BACKUP/previous"
 bash "$ROOT/install.sh" restore "$BACKUP_ID"
 [[ "$(cat "$TARGET")" == "another original" ]]
 
+# Failure injection: staging failure leaves the previous installation untouched.
+backup_count() {
+  find "$DEXFLUX_BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d | wc -l
+}
+assert_no_staging_dirs() {
+  local candidate
+  for candidate in "$DEXFLUX_MODULE_ROOT"/.stage.*; do
+    [[ ! -e "$candidate" && ! -L "$candidate" ]] || {
+      echo "staging directory leaked after failure: $candidate" >&2
+      return 1
+    }
+  done
+}
+
+BEFORE_BACKUPS="$(backup_count)"
+export DEXFLUX_FAIL_INSTALL=staging
+if bash "$ROOT/install.sh" install --module sleep-manager; then
+  echo "installer did not report an injected staging failure" >&2
+  exit 1
+fi
+unset DEXFLUX_FAIL_INSTALL
+[[ "$(cat "$TARGET")" == "another original" ]]
+[[ "$(backup_count)" -eq "$BEFORE_BACKUPS" ]]
+assert_no_staging_dirs
+
+# Failure to create the backup directory must also clean the completed stage.
+export DEXFLUX_FAIL_MKTEMP=backup
+if bash "$ROOT/install.sh" install --module sleep-manager; then
+  echo "installer did not report an injected backup-creation failure" >&2
+  exit 1
+fi
+unset DEXFLUX_FAIL_MKTEMP
+[[ "$(cat "$TARGET")" == "another original" ]]
+[[ "$(backup_count)" -eq "$BEFORE_BACKUPS" ]]
+assert_no_staging_dirs
+
+# Activation failure must restore the old module and remove the empty transaction.
+rm -f "$DEXFLUX_FAIL_MARKER"
+export DEXFLUX_FAIL_MV=activate-stage
+if bash "$ROOT/install.sh" install --module sleep-manager; then
+  echo "installer did not report an injected activation failure" >&2
+  exit 1
+fi
+unset DEXFLUX_FAIL_MV
+[[ "$(cat "$TARGET")" == "another original" ]]
+[[ "$(backup_count)" -eq "$BEFORE_BACKUPS" ]]
+assert_no_staging_dirs
+
+# Metadata failure after activation must not discard the previous module.
+rm -f "$DEXFLUX_FAIL_MARKER"
+export DEXFLUX_FAIL_MV=install-metadata
+if bash "$ROOT/install.sh" install --module sleep-manager; then
+  echo "installer did not report an injected metadata failure" >&2
+  exit 1
+fi
+unset DEXFLUX_FAIL_MV
+[[ "$(cat "$TARGET")" == "another original" ]]
+[[ "$(backup_count)" -eq "$BEFORE_BACKUPS" ]]
+assert_no_staging_dirs
+
+# A failed restore marker write must roll back cleanly and remain retryable.
+bash "$ROOT/install.sh" install --module sleep-manager
+RESTORE_BACKUP_ID="$(find "$DEXFLUX_BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %f\n' | sort -n | tail -n 1 | cut -d ' ' -f 2-)"
+RESTORE_BACKUP="$DEXFLUX_BACKUP_ROOT/$RESTORE_BACKUP_ID"
+cp -- "$TARGET" "$TEMP/current-installed-module"
+rm -f "$DEXFLUX_FAIL_MARKER"
+export DEXFLUX_FAIL_MV=restore-metadata
+if bash "$ROOT/install.sh" restore "$RESTORE_BACKUP_ID"; then
+  echo "restore did not report an injected metadata failure" >&2
+  exit 1
+fi
+unset DEXFLUX_FAIL_MV
+cmp -s -- "$TARGET" "$TEMP/current-installed-module"
+[[ -d "$RESTORE_BACKUP/previous" && ! -L "$RESTORE_BACKUP/previous" ]]
+[[ ! -e "$RESTORE_BACKUP/.current" ]]
+[[ ! -e "$RESTORE_BACKUP/.restored.tmp" ]]
+bash "$ROOT/install.sh" restore "$RESTORE_BACKUP_ID"
+[[ "$(cat "$TARGET")" == "another original" ]]
+
+echo "installer failure-injection tests passed"
 echo "installer integration tests passed"
