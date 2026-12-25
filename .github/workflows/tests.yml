@@ -16,3 +16,28 @@ jobs:
           python-version: "3.12"
       - name: Run test suite
         run: bash tests/run.sh
+
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install quality tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck shfmt
+          python -m pip install --disable-pip-version-check ruff mypy
+      - name: ShellCheck
+        run: |
+          mapfile -d '' scripts < <(find . -type f -name '*.sh' -not -path './.git/*' -print0)
+          shellcheck --severity=error --shell=bash "${scripts[@]}"
+      - name: Shell formatting
+        run: shfmt -d -i 2 -ci install.sh scripts/dexflux
+      - name: Python lint and formatting
+        run: |
+          ruff check tests/test_cli.py tests/test_waybar_updates.py modules/waybar-updates/payload/waybar-updates.py
+          ruff format --check tests/test_cli.py tests/test_waybar_updates.py modules/waybar-updates/payload/waybar-updates.py
+      - name: Python type check
+        run: mypy --python-version 3.10 modules/waybar-updates/payload/waybar-updates.py
