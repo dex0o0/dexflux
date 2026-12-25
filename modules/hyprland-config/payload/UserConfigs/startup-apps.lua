@@ -24,6 +24,10 @@ end
 local quickshellLauncher = dataHome .. "/dexflux/modules/quickshell/quickshell.sh"
 local quickshellShell = configHome .. "/quickshell/dexflux/shell.qml"
 
+local function shellQuote(value)
+    return "'" .. value:gsub("'", "'\"'\"'") .. "'"
+end
+
 local function startQuickshell()
     local launcherFile = io.open(quickshellLauncher, "r")
     local shellFile = io.open(quickshellShell, "r")
@@ -31,7 +35,7 @@ local function startQuickshell()
     if launcherFile and shellFile then
         launcherFile:close()
         shellFile:close()
-        hl.exec_cmd(string.format("%q launch", quickshellLauncher))
+        hl.exec_cmd(shellQuote(quickshellLauncher) .. " launch")
     else
         if launcherFile then launcherFile:close() end
         if shellFile then shellFile:close() end
