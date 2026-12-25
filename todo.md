@@ -38,7 +38,7 @@ DexFlux is an enhancement layer, not a distribution installer or a replacement f
 - [x] Treat each module manifest as an explicit allowlist; install only declared files.
 - [x] Reject malformed and duplicate entries, traversal paths, symlinked payload paths, and special permission bits.
 - [x] Validate backup metadata and protect user-modified installed files during restore.
-- [ ] Add failure-injection tests for staging, backup creation, module activation, metadata writes, and restore rollback.
+- [x] Add failure-injection tests for staging, backup creation, module activation, metadata writes, and restore rollback (PR [#6](https://github.com/dex0o0/dexflux/pull/6)).
 - [ ] Review race/symlink edge cases around filesystem operations; document the remaining threat model.
 - [ ] Define and test a stable module manifest format, including nested payload paths and optional metadata.
 - [ ] Add safe uninstall support with modified-file detection and an explicit force option.
