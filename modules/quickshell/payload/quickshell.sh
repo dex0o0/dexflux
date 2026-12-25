@@ -16,6 +16,7 @@ WALLPAPER_PALETTE_SCRIPT="$DATA_HOME/dexflux/modules/wallpaper-sync/wallpaper-pa
 WALLPAPER_SWITCH_SCRIPT="$CONFIG_HOME/hypr/UserScripts/WallpaperSelect.sh"
 
 info() { printf 'dexflux-quickshell: %s\n' "$*"; }
+warn() { printf 'dexflux-quickshell: warning: %s\n' "$*" >&2; }
 die() { printf 'dexflux-quickshell: error: %s\n' "$*" >&2; exit 1; }
 
 usage() {
