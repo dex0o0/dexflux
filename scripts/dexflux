@@ -22,12 +22,19 @@ usage() {
 DexFlux — modular additions for an existing Arch Linux + Hyprland desktop
 
 Usage:
-  ./install.sh list
-  ./install.sh check MODULE
+  ./install.sh list [--json]
+  ./install.sh check MODULE [--json]
+  ./install.sh doctor [--json]
   ./install.sh install --module MODULE [--dry-run]
+  ./install.sh uninstall --module MODULE [--force] [--dry-run]
   ./install.sh restore [BACKUP_ID|latest] [--force] [--dry-run]
 
-Modules are installed only below ~/.local/share/dexflux/modules.
+Environment:
+  XDG_DATA_HOME    Module files (default: ~/.local/share)
+  XDG_STATE_HOME   Backups and installed-state metadata (default: ~/.local/state)
+  XDG_CONFIG_HOME  User CLI configuration (default: ~/.config)
+  XDG_CACHE_HOME   Reserved for future cache use (default: ~/.cache)
+
 No packages, drivers, system files, or existing desktop configs are changed.
 USAGE
 }
@@ -719,11 +726,54 @@ action="help"
 if [[ "$#" -gt 0 ]]; then action="$1"; shift; fi
 
 case "$action" in
-  help|-h|--help) usage ;;
-  list) list_modules ;;
+  help|-h|--help)
+    usage
+    ;;
+  list)
+    while [[ "$#" -gt 0 ]]; do
+      case "$1" in
+        --json) JSON_OUTPUT=1; shift ;;
+        *) usage >&2; printf 'dexflux: error: unknown list option: %s\n' "$1" >&2; exit 2 ;;
+      esac
+    done
+    list_modules
+    ;;
   check)
-    [[ "$#" -eq 1 ]] || die "usage: ./install.sh check MODULE"
-    check_module "$1"
+    module=""
+    while [[ "$#" -gt 0 ]]; do
+      case "$1" in
+        --json) JSON_OUTPUT=1; shift ;;
+        -*)
+          usage >&2
+          printf 'dexflux: error: unknown check option: %s\n' "$1" >&2
+          exit 2
+          ;;
+        *)
+          [[ -z "$module" ]] || { usage >&2; exit 2; }
+          module="$1"
+          shift
+          ;;
+      esac
+    done
+    [[ -n "$module" ]] || { usage >&2; exit 2; }
+    if check_module "$module"; then
+      if (( JSON_OUTPUT )); then
+        printf '{"schema_version":1,"ok":true,"action":"check","module":'
+        json_quote "$module"
+        printf '}\n'
+      fi
+    else
+      die "requirements are not satisfied for $module"
+    fi
+    ;;
+  doctor)
+    while [[ "$#" -gt 0 ]]; do
+      case "$1" in
+        --json) JSON_OUTPUT=1; shift ;;
+        *) usage >&2; printf 'dexflux: error: unknown doctor option: %s\n' "$1" >&2; exit 2 ;;
+      esac
+    done
+    doctor
     ;;
   install)
     module=""
@@ -731,17 +781,37 @@ case "$action" in
     while [[ "$#" -gt 0 ]]; do
       case "$1" in
         --module)
-          [[ "$#" -ge 2 ]] || die "--module needs a name"
-          [[ -z "$module" ]] || die "install one module per invocation"
+          [[ "$#" -ge 2 ]] || { usage >&2; exit 2; }
+          [[ -z "$module" ]] || { usage >&2; exit 2; }
           module="$2"
           shift 2
           ;;
         --dry-run) dry_run=1; shift ;;
-        *) die "unknown install option: $1" ;;
+        *) usage >&2; printf 'dexflux: error: unknown install option: %s\n' "$1" >&2; exit 2 ;;
       esac
     done
-    [[ -n "$module" ]] || die "select a module with --module"
+    [[ -n "$module" ]] || { usage >&2; exit 2; }
     install_module "$module" "$dry_run"
+    ;;
+  uninstall)
+    module=""
+    force=0
+    dry_run=0
+    while [[ "$#" -gt 0 ]]; do
+      case "$1" in
+        --module)
+          [[ "$#" -ge 2 ]] || { usage >&2; exit 2; }
+          [[ -z "$module" ]] || { usage >&2; exit 2; }
+          module="$2"
+          shift 2
+          ;;
+        --force) force=1; shift ;;
+        --dry-run) dry_run=1; shift ;;
+        *) usage >&2; printf 'dexflux: error: unknown uninstall option: %s\n' "$1" >&2; exit 2 ;;
+      esac
+    done
+    [[ -n "$module" ]] || { usage >&2; exit 2; }
+    uninstall_module "$module" "$force" "$dry_run"
     ;;
   restore)
     backup_id=latest
@@ -753,16 +823,20 @@ case "$action" in
         --force) force=1; shift ;;
         --dry-run) dry_run=1; shift ;;
         latest|[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-*)
-          (( positional_seen == 0 )) || die "specify only one backup id"
+          (( positional_seen == 0 )) || { usage >&2; exit 2; }
           backup_id="$1"
           positional_seen=1
           shift
           ;;
-        -*) die "unknown restore option: $1" ;;
-        *) die "invalid backup id: $1" ;;
+        -*) usage >&2; printf 'dexflux: error: unknown restore option: %s\n' "$1" >&2; exit 2 ;;
+        *) usage >&2; printf 'dexflux: error: invalid backup id: %s\n' "$1" >&2; exit 2 ;;
       esac
     done
     restore_backup "$backup_id" "$force" "$dry_run"
     ;;
-  *) usage >&2; die "unknown command: $action" ;;
+  *)
+    usage >&2
+    printf 'dexflux: error: unknown command: %s\n' "$action" >&2
+    exit 2
+    ;;
 esac
