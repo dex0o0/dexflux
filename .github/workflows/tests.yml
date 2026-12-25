@@ -17,6 +17,17 @@ jobs:
       - name: Run test suite
         run: bash tests/run.sh
 
+  arch:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:base
+    steps:
+      - name: Install test dependencies and Git
+        run: pacman -Syu --noconfirm --needed git python coreutils findutils util-linux binutils
+      - uses: actions/checkout@v4
+      - name: Run test suite on Arch Linux
+        run: bash tests/run.sh
+
   quality:
     runs-on: ubuntu-latest
     steps:
