@@ -55,6 +55,32 @@ class DexFluxCliTests(unittest.TestCase):
             self.assertFalse((home / "xdg" / "config").exists())
             self.assertFalse((home / "xdg" / "cache").exists())
 
+    def test_check_json_is_a_single_machine_readable_document(self):
+        with tempfile.TemporaryDirectory(prefix="dexflux-check-") as temporary:
+            env = self.make_environment(Path(temporary))
+            result = self.run_cli(env, "check", "sleep-manager", "--json")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            report = json.loads(result.stdout)
+            self.assertEqual(report["schema_version"], 1)
+            self.assertTrue(report["ok"])
+            self.assertEqual(report["action"], "check")
+            self.assertEqual(report["module"], "sleep-manager")
+
+    def test_uninstall_dry_run_does_not_create_state_directories(self):
+        with tempfile.TemporaryDirectory(prefix="dexflux-dry-uninstall-") as temporary:
+            home = Path(temporary)
+            env = self.make_environment(home)
+            module_path = Path(env["XDG_DATA_HOME"]) / "dexflux" / "modules" / "fixture"
+            module_path.mkdir(parents=True)
+            (module_path / "local.txt").write_text("keep me\n", encoding="utf-8")
+
+            result = self.run_cli(
+                env, "uninstall", "--module", "fixture", "--force", "--dry-run"
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(module_path.is_dir())
+            self.assertFalse(Path(env["XDG_STATE_HOME"]).exists())
+
     def test_relative_xdg_values_fall_back_to_spec_defaults(self):
         with tempfile.TemporaryDirectory(prefix="dexflux-xdg-") as temporary:
             home = Path(temporary)
