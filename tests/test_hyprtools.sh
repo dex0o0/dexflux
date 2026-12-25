@@ -19,6 +19,9 @@ export HOME="$TEMP/home"
 export PATH="$TEMP/bin:$PATH"
 
 bash "$SCRIPT" --check
+RELATIVE_XDG="$(XDG_CACHE_HOME=relative-cache XDG_CONFIG_HOME=relative-config XDG_STATE_HOME=relative-state bash "$SCRIPT" build --dry-run)"
+[[ "$RELATIVE_XDG" == *"$HOME/.cache/dexflux/hyprtools-target"* ]]
+[[ ! -e "$HOME/relative-cache" && ! -e "$HOME/relative-config" && ! -e "$HOME/relative-state" ]]
 bash "$SCRIPT" build --dry-run
 bash "$SCRIPT" install --dry-run --enable-service
 
