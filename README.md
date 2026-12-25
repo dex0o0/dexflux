@@ -38,7 +38,7 @@ personal integrations, Rofi cleanup, and the documentation refresh (PRs
 
 - **Additive:** never rewrite existing Hyprland, Waybar, Rofi, SwayNC, wlogout,
   startup, monitor, or workspace configuration automatically.
-- **Modular:** install one selected feature at a time.
+- **Modular:** install one selected feature at a time or preflight/install all modules with one command.
 - **Reversible:** keep a backup before replacing a previously installed DexFlux
   module, detect post-install changes, and require explicit `--force` before
   replacing a modified installation during restore or uninstall.
@@ -59,9 +59,18 @@ personal integrations, Rofi cleanup, and the documentation refresh (PRs
 ./install.sh doctor --json
 ./install.sh install --module sleep-manager --dry-run
 ./install.sh install --module sleep-manager
+./install.sh install --all --dry-run
+./install.sh install --all
 ./install.sh uninstall --module sleep-manager --dry-run
 ./install.sh restore latest --dry-run
 ~~~
+
+The `install --all` command validates every module and its command
+requirements before changing anything, then installs modules in name order
+under one installer lock. Each module receives its own backup. If a module
+fails during the batch, already completed modules remain installed and can be
+restored individually from their backups. Use `--dry-run` to inspect the
+whole batch without creating backups or changing files.
 
 The installer does not use sudo and refuses to run as root. It does not install
 packages, update the system, install or replace graphics drivers, edit kernel
