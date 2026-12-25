@@ -27,15 +27,11 @@ warn() { printf 'dexflux-hyprtools: warning: %s\n' "$*" >&2; }
 refuse_symlink_paths() {
   local candidate
   for candidate in \
-    "$HOME/.local" "$HOME/.local/bin" "$HOME/.local/state" \
-    "$HOME/.local/state/dexflux" "$HOME/.cache" "$HOME/.config" \
-    "${XDG_CACHE_HOME:-$HOME/.cache}" "${XDG_CONFIG_HOME:-$HOME/.config}" \
-    "${XDG_STATE_HOME:-$HOME/.local/state}" "$BIN_DIR" "$CACHE_HOME" \
-    "$SOURCE_DIR" "$BUILD_DIR" "$BACKUP_ROOT" "$ROFI_DIR" "$SERVICE_DIR"; do
+    "$HOME/.local" "$BIN_DIR" "$CACHE_BASE" "$CONFIG_BASE" "$STATE_BASE" \
+    "$CACHE_HOME" "$SOURCE_DIR" "$BUILD_DIR" "$BACKUP_ROOT" "$ROFI_DIR" "$SERVICE_DIR"; do
     [[ ! -L "$candidate" ]] || die "refusing symlinked path: $candidate"
   done
 }
-
 usage() {
   cat <<'USAGE'
 Build and install the pinned HyprTools source without replacing desktop configs.
