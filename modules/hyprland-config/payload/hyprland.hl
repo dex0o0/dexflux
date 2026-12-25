@@ -1,0 +1,69 @@
+# /* ---- 💫 https://github.com/JaKooLit 💫 ---- */  #
+# always refer to Hyprland wiki
+# https://wiki.hyprland.org/
+
+# Initial boot script enable to apply initial wallpapers, theming, new settings etc.
+# suggest not to change this or delete this including deleting referrence file in ~/.config/hypr/.initial_startup_done
+# as long as the referrence file is present, this initial-boot.sh will not execute
+exec-once = $HOME/.config/hypr/initial-boot.sh
+
+# Sourcing external config files
+$configs = $HOME/.config/hypr/configs # Default Configs directory path
+
+source=$configs/Keybinds.hl # Pre-configured keybinds
+
+# ## This is where you want to start tinkering 
+$UserConfigs = $HOME/.config/hypr/UserConfigs # User Configs directory path
+
+source= $UserConfigs/Startup_Apps.hl # put your start-up packages on this file
+
+source= $UserConfigs/ENVariables.hl # Environment variables to load
+
+#source= $UserConfigs/Monitors.hl # Its all about your monitor config (old dots) will remove on push to main
+#source= $UserConfigs/WorkspaceRules.hl # Hyprland workspaces (old dots) will remove on push to main
+
+source= $UserConfigs/Laptops.hl # For laptop related
+
+source= $UserConfigs/LaptopDisplay.hl # Laptop display related. You need to read the comment on this file
+
+source= $UserConfigs/WindowRules.hl # all about Hyprland Window Rules and Layer Rules
+
+source= $UserConfigs/UserDecorations.hl # Decorations config file
+
+source= $UserConfigs/UserAnimations.hl # Animation config file
+
+source= $UserConfigs/UserKeybinds.hl # Put your own keybinds here
+
+source= $UserConfigs/UserSettings.hl # Main Hyprland Settings.
+
+source= $UserConfigs/01-UserDefaults.hl # settings for User defaults apps
+
+# nwg-displays
+source= $HOME/.config/hypr/monitors.hl
+source= $HOME/.config/hypr/workspaces.hl
+exec-once = fcitx5 -d
+env = GTK_IM_MODULE,fcitx5
+env = QT_IM_MODULE,fcitx5
+env = XMODIFIERS,@im=fcitx5
+
+#bind = CTRL , SPACE, exec, fcitx5-remote -t
+#bind = SUPER, F, exec, fcitx5-remote -s fcitx5-persian
+#bind = SUPER, E, exec, fcitx5-remote -s keyboard-us
+input {
+    kb_layout = us,ir  # انگلیسی و فارسی
+    kb_options = grp:alt_shift_toggle  # Alt+Shift عوض کنه
+}
+#nvidia conf
+#env = LIBVA_DRIVER_NAME,nvidia
+#env = XDG_SESSION_TYPE,wayland
+#env = GBM_BACKEND,nvidia-drm
+#env = __GLX_VENDOR_LIBRARY_NAME,nvidia
+#env = WLR_NO_HARDWARE_CURSORS,1
+#env = WLR_RENDERER,vulkan
+#env = WLR_RENDERER_ALLOW_SOFTWARE,1
+
+exec-once = dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP
+exec-once = systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP
+exec-once = nvidia-settings --load-config-only
+#env = WLR_DRM_DEVICES,/dev/dri/card1:/dev/dri/card0
+exec-once = swww-daemon

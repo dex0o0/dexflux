@@ -76,3 +76,6 @@ hyprlock/Scripts/songdetail.sh|0755
 manual-only/bootstrap/initial-boot.sh|0644
 licenses/GPL-3.0.txt|0644
 licenses/CC-BY-SA-4.0.txt|0644
+scripts/TouchPad.py|0755
+scripts/brightness-control|0755
+scripts/rofi-search|0755

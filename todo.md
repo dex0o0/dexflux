@@ -137,6 +137,7 @@ DexFlux is an enhancement layer, not a distribution installer or a replacement f
 
 **Goal:** provide understandable power/performance profiles while coordinating existing system tools.
 
+- [x] Add the optional `sleep-manager` helper for policy-aware suspend/hibernate checks; wire the migrated `XF86Sleep` key to Suspend with a Hibernate fallback and provide an explicit Hibernate shortcut when the module is installed.
 - [ ] Detect available power-management backends and hardware capabilities instead of assuming a specific laptop or GPU.
 - [ ] Define Balanced, Power Saver, Performance, Gaming, and Custom profiles.
 - [ ] Evaluate and coordinate `power-profiles-daemon`, `tuned`, CPU frequency policy, platform profiles, and other available backends.
@@ -199,5 +200,8 @@ Tasks:
 - Update this file when a task is implemented, deferred, or its scope changes.
 
 ## Future ideas / not yet committed
+
+- [ ] **v2/v3 — Desktop Actions:** consider a shared Python dispatcher for Rofi, wallpaper, screenshot, device, settings/preset, and Waybar actions. Keep this deferred until the current script integrations are stable; do not port the upstream dispatcher wholesale without auditing each action and dependency.
+- [ ] **v2/v3 — Hyprtoolkit theme:** review the upstream `hyprtoolkit.conf`, test compatibility with the installed Hyprtoolkit/hyprpolkitagent versions, and decide whether it belongs in an opt-in theme module.
 
 Keep additional ideas here without expanding the initial delivery scope. Promote an item into a numbered phase only after its value, dependencies, and safety implications are understood.
