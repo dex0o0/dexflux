@@ -35,7 +35,7 @@ USAGE
 json_quote() {
   local value="$1"
   value="${value//\\/\\\\}"
-  value="${value//\"/\\\"}"
+  value="${value//\"/\\"}"
   value="${value//$'\n'/\n}"
   value="${value//$'\r'/\\r}"
   value="${value//$'\t'/\\t}"
@@ -624,9 +624,9 @@ doctor() {
 
   for command_name in "${core_commands[@]}"; do
     if command -v "$command_name" >/dev/null 2>&1; then
-      checks+=("{\\"name\\":$(json_quote "$command_name"),\\"ok\\":true}")
+      checks+=("{\"name\":$(json_quote "$command_name"),\"ok\":true}")
     else
-      checks+=("{\\"name\\":$(json_quote "$command_name"),\\"ok\\":false}")
+      checks+=("{\"name\":$(json_quote "$command_name"),\"ok\":false}")
       overall_ok=0
     fi
   done
@@ -639,10 +639,10 @@ doctor() {
       cache) actual="$CACHE_HOME" ;;
     esac
     if path_has_symlink "$actual"; then
-      checks+=("{\\"name\\":\\"XDG_$name\\",\\"ok\\":false,\\"path\\":$(json_quote "$actual"),\\"detail\\":\\"symlinked path component\\"}")
+      checks+=("{\"name\":\"XDG_$name\",\"ok\":false,\"path\":$(json_quote "$actual"),\"detail\":\"symlinked path component\"}")
       overall_ok=0
     else
-      checks+=("{\\"name\\":\\"XDG_$name\\",\\"ok\\":true,\\"path\\":$(json_quote "$actual")}")
+      checks+=("{\"name\":\"XDG_$name\",\"ok\":true,\"path\":$(json_quote "$actual")}")
     fi
   done
 
@@ -671,7 +671,7 @@ doctor() {
     if [[ "$source_valid" != true || ( "$installed" == true && ( "$requirements_ok" != true || "$integrity" != clean ) ) ]]; then
       overall_ok=0
     fi
-    modules+=("{\\"name\\":$(json_quote "$name"),\\"source_valid\\":$source_valid,\\"requirements_ok\\":$requirements_ok,\\"installed\\":$installed,\\"integrity\\":$(json_quote "$integrity")}")
+    modules+=("{\"name\":$(json_quote "$name"),\"source_valid\":$source_valid,\"requirements_ok\":$requirements_ok,\"installed\":$installed,\"integrity\":$(json_quote "$integrity")}")
   done
 
   if (( JSON_OUTPUT )); then
