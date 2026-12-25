@@ -93,6 +93,9 @@ live setup.
 
 - [ ] Expand unit and integration tests, including failure and recovery paths.
 - [ ] Add ShellCheck and formatting checks to CI; add Python lint/type checks where applicable.
+- [ ] Fix and test the unterminated `DEXFLUX_EMOJI_DATA` here-document in
+  `modules/personal-scripts/payload/scripts/RofiEmoji.sh`; the merged CI run
+  currently emits a Bash end-of-file warning for this file.
 - [ ] Test on a clean Arch Linux environment as well as the development machine.
 - [ ] Document supported dependencies and the minimum supported Hyprland/Awww versions.
 
