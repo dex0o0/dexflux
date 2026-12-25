@@ -305,6 +305,9 @@ printf '{"custom/dexflux-updates":{"exec":"waybar-updates.py"}}\n' > "$CONFIG_RO
 ln -s "$TEMP/wallpaper.png" "$HOME/.local/state/dexflux/wallpaper/current"
 : > "$HOME/.local/share/dexflux/modules/quickshell/quickshell/shell.qml"
 ln -s "$HOME/.local/share/dexflux/modules/quickshell/quickshell" "$CONFIG_ROOT/quickshell/dexflux"
+mkdir -p "$HOME/.local/state/dexflux/installed"
+QUICKSHELL_HASH="$(tar -C "$HOME/.local/share/dexflux/modules" -cf - quickshell | sha256sum | cut -d ' ' -f 1)"
+printf 'v1|quickshell|%s\n' "$QUICKSHELL_HASH" > "$HOME/.local/state/dexflux/installed/quickshell.tsv"
 
 BEFORE_DOCTOR="$(sha256sum "$CONFIG_ROOT/hypr/hyprland.lua" "$CONFIG_ROOT/rofi/config.rasi" "$CONFIG_ROOT/waybar/config.jsonc")"
 bash "$ROOT/install.sh" doctor --json > "$TEMP/doctor.json" || true
@@ -334,7 +337,7 @@ for name, status in expected.items():
     assert modules[name]["integration_paths"], f"{name}: missing evidence paths"
 assert modules["hyprland-config"]["managed_status"] == "not-installed"
 assert modules["hyprland-config"]["installed"] is False
-assert modules["quickshell"]["managed_status"] == "not-installed"
+assert modules["quickshell"]["managed_status"] == "managed"
 PY
 
 # A Quickshell symlink to any other location is external, not DexFlux-linked.
