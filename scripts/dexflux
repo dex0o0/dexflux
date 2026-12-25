@@ -184,6 +184,57 @@ module_hash() {
   tar -C "$MODULE_ROOT" -cf - "$1" | sha256sum | cut -d ' ' -f 1
 }
 
+installed_state_file() {
+  printf '%s/%s.tsv\\n' "$INSTALLED_ROOT" "$1"
+}
+
+write_installed_state() {
+  local name="$1" hash="$2" target temporary
+  [[ "$name" =~ ^[a-z0-9][a-z0-9-]*$ && "$hash" =~ ^[a-f0-9]{64}$ ]] || return 1
+  target="$(installed_state_file "$name")"
+  [[ ! -L "$target" ]] || return 1
+  temporary="$(mktemp "$INSTALLED_ROOT/.${name}.XXXXXX")" || return 1
+  if ! printf 'v1|%s|%s\\n' "$name" "$hash" > "$temporary" ||
+    ! chmod 600 "$temporary" ||
+    ! mv -- "$temporary" "$target"; then
+    rm -f -- "$temporary" || true
+    return 1
+  fi
+}
+
+clear_installed_state() {
+  local target
+  target="$(installed_state_file "$1")"
+  [[ ! -L "$target" ]] || return 1
+  rm -f -- "$target"
+}
+
+read_installed_state() {
+  local name="$1" target line version remainder stored_name stored_hash
+  local -a state_lines=()
+  STATE_STATUS=missing
+  STATE_HASH=""
+  target="$(installed_state_file "$name")"
+  [[ -e "$target" || -L "$target" ]] || return 0
+  [[ -f "$target" && ! -L "$target" ]] || { STATE_STATUS=invalid; return 0; }
+  mapfile -t state_lines < "$target"
+  (( ${#state_lines[@]} == 1 )) || { STATE_STATUS=invalid; return 0; }
+  line="${state_lines[0]}"
+  [[ "$line" == *"|"* ]] || { STATE_STATUS=invalid; return 0; }
+  version="${line%%|*}"
+  remainder="${line#*|}"
+  [[ "$remainder" == *"|"* ]] || { STATE_STATUS=invalid; return 0; }
+  stored_name="${remainder%%|*}"
+  stored_hash="${remainder#*|}"
+  [[ "$stored_hash" != *"|"* && "$version" == v1 &&
+    "$stored_name" == "$name" && "$stored_hash" =~ ^[a-f0-9]{64}$ ]] || {
+    STATE_STATUS=invalid
+    return 0
+  }
+  STATE_STATUS=valid
+  STATE_HASH="$stored_hash"
+}
+
 rollback_install() {
   local backup="$1" destination="$2" remove_current="$3"
 
@@ -220,11 +271,15 @@ rollback_install() {
 
 install_module() {
   local name="$1" dry_run="$2"
-  local source destination backup stage file mode line hash kind
+  local source destination backup stage file mode line hash kind old_hash=""
 
   check_module "$name" || die "requirements are not satisfied for $name"
   source="$ROOT/modules/$name"
   destination="$MODULE_ROOT/$name"
+
+  if [[ -d "$destination" && ! -L "$destination" ]]; then
+    old_hash="$(module_hash "$name")" || die "could not inspect the previous module"
+  fi
 
   if [[ "$dry_run" == 1 ]]; then
     info "would install $name into $destination"
@@ -289,6 +344,16 @@ install_module() {
     ! mv -- "$backup/.manifest.tmp" "$backup/manifest.tsv"; then
     rollback_install "$backup" "$destination" 1 || true
     die "could not write backup metadata; rollback was attempted"
+  fi
+
+  if ! write_installed_state "$name" "$hash"; then
+    rollback_install "$backup" "$destination" 1 || true
+    if [[ -n "$old_hash" ]]; then
+      write_installed_state "$name" "$old_hash" || warn "could not restore previous installed-state metadata"
+    else
+      clear_installed_state "$name" || true
+    fi
+    die "could not record installed-module state; rollback was attempted"
   fi
 
   info "installed $name"
