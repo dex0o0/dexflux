@@ -17,7 +17,9 @@ class WaybarUpdateTests(unittest.TestCase):
     def test_relative_xdg_cache_home_falls_back_to_home_cache(self):
         with tempfile.TemporaryDirectory(prefix="dexflux-waybar-") as temporary:
             home = Path(temporary)
-            with patch.dict(os.environ, {"HOME": str(home), "XDG_CACHE_HOME": "relative-cache"}):
+            with patch.dict(
+                os.environ, {"HOME": str(home), "XDG_CACHE_HOME": "relative-cache"}
+            ):
                 self.assertEqual(module.cache_directory(), home / ".cache" / "dexflux")
 
     def test_exit_code_two_means_up_to_date(self):
