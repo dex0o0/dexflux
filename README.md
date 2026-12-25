@@ -32,9 +32,7 @@ Implemented opt-in modules (9):
 
 All nine modules are opt-in. The merged baseline includes the initial foundation, installer hardening,
 personal integrations, Rofi cleanup, and the documentation refresh (PRs
-#1–#12). The Core Foundation hardening work is the next maintenance milestone; clean
-Arch CI and a maintained-desktop smoke test are required before declaring the
-phase closed. Track its closeout gates in [`todo.md`](todo.md).
+#1–#12). Core Foundation is implemented in [PR #13](https://github.com/dex0o0/dexflux/pull/13). Its Ubuntu tests, clean Arch tests, and quality gates passed in [CI run #51767234527](https://github.com/dex0o0/dexflux/actions/runs/51767234527); only the maintained-desktop smoke test remains before the phase can be closed. Track the final check in [`todo.md`](todo.md).
 
 ## Design principles
 
@@ -285,13 +283,14 @@ Run tests with:
 bash tests/run.sh
 ~~~
 
-CI runs the integration suite, ShellCheck (error severity), `shfmt` on the core
-CLI, Ruff lint/format checks for maintained Python sources, and a mypy check of
-the Waybar helper. A dedicated Arch Linux test job is also part of the Phase 1
-closeout. The Rofi test suite performs static and regression checks; its real
-`-dump-theme` parser check is skipped when Rofi is not installed on the runner.
-A desktop smoke test with Rofi (and optional `rofi-calc`/Qalculate) remains a
-release-level check.
+CI runs the integration suite on Ubuntu and clean Arch Linux, plus ShellCheck
+(error severity), `shfmt` on the core CLI, Ruff lint/format checks for maintained
+Python sources, and mypy on the Waybar helper. All three jobs passed in
+[CI run #51767234527](https://github.com/dex0o0/dexflux/actions/runs/51767234527).
+The Rofi test suite performs static and regression checks; its real `-dump-theme`
+parser check is skipped when Rofi is not installed on the runner. A maintained-
+desktop smoke test with Rofi (and optional `rofi-calc`/Qalculate) and the live
+Quickshell configuration remains required before closing Phase 1.
 
 Each module has its own README with install and manual integration notes.
 The reminder UI needs the `remind` CLI built by the optional HyprTools module.
