@@ -22,9 +22,9 @@ DexFlux is an enhancement layer, not a distribution installer or a replacement f
 
 ## Current repository status
 
-**Snapshot:** 2026-12-25, after PR [#12](https://github.com/dex0o0/dexflux/pull/12) was merged; Phase 1 implementation is in the current review branch.
+**Snapshot:** 2026-12-25, after PR [#12](https://github.com/dex0o0/dexflux/pull/12) was merged; Phase 1 implementation is in [PR #13](https://github.com/dex0o0/dexflux/pull/13).
 
-- [x] PRs **#1–#12 are merged** into `master`; the Phase 1 implementation is under review on `feat/core-foundation-completion`.
+- [x] PRs **#1–#12 are merged** into `master`; Phase 1 is implemented on the open review branch `feat/core-foundation-completion` (PR #13).
 - [x] The repository contains **9 opt-in modules**: `hyprland-config`,
   `hyprtools`, `personal-scripts`, `quickshell`, `remind-rofi`,
   `rofi-config`, `sleep-manager`, `wallpaper-sync`, and
@@ -51,11 +51,13 @@ DexFlux is an enhancement layer, not a distribution installer or a replacement f
 - [x] PR #11's full CI suite passed: 25 Python unit tests plus the repository
   integration checks. The real Rofi parser check was skipped because Rofi was
   not installed on the runner; desktop-level visual testing is still needed.
-- [ ] **Core Foundation closeout is pending validation.** The review branch
-  adds XDG-aware paths, manifest v1, backup-based uninstall, read-only doctor,
-  a versioned JSON contract, threat-model documentation, expanded regression
-  tests, and CI quality gates. The phase stays open until all checks pass and
-  the maintained desktop smoke test is recorded.
+- [x] **Core Foundation implementation and automated validation:** PR #13 adds
+  XDG-aware paths, Manifest v1, backup-based uninstall, read-only doctor, a
+  versioned JSON contract, threat-model documentation, expanded regression
+  tests, and CI quality gates. Ubuntu integration tests, clean Arch tests, and
+  quality checks all passed in [CI run #51767234527](https://github.com/dex0o0/dexflux/actions/runs/51767234527).
+- [ ] **Final desktop smoke test:** verify the CLI on the maintained Arch setup
+  and perform Rofi/Quickshell session checks before considering Phase 1 closed.
 
 The project is an add-on layer for an already working Arch Linux + Hyprland
 system. Packaging a configuration does not activate it or replace the user's
@@ -96,10 +98,11 @@ live setup.
 - [x] Expand unit and integration tests for custom/relative XDG paths, read-only JSON diagnostics, Manifest v1 nested/spaced paths, modified-module uninstall, backup restore, and Waybar path resolution.
 - [x] Add ShellCheck, `shfmt`, Ruff lint/format, and mypy quality gates to CI.
 - [x] Close the `DEXFLUX_EMOJI_DATA` here-document in `RofiEmoji.sh`; the repository-wide `bash -n` pass now checks this file too.
-- [ ] Pass the clean Arch Linux CI job and verify the changes on the maintained desktop.
+- [x] Pass the clean Arch Linux CI job and the Ubuntu integration job; all quality gates also pass in [CI run #51767234527](https://github.com/dex0o0/dexflux/actions/runs/51767234527).
+- [ ] Verify the changes on the maintained desktop, including a Rofi parser/visual check and the existing Quickshell configuration.
 - [x] Document core runtime requirements and Hyprland API baseline in `docs/compatibility.md`. Awww cache layouts remain best-effort; a minimum certified Awww version is not claimed until real cache fixtures are collected.
 
-**Phase exit criteria:** core installer transactions are backup/rollback based and serialized; uninstall detects modifications; diagnostics are read-only; XDG paths and Manifest v1 are documented and tested. Final closeout still requires green Ubuntu/Arch CI and a smoke test on the maintained Arch desktop.
+**Phase exit criteria:** core installer transactions are backup/rollback based and serialized; uninstall detects modifications; diagnostics are read-only; XDG paths and Manifest v1 are documented and tested. Ubuntu and clean Arch CI plus all quality gates are green. The only remaining closeout item is the maintained-desktop smoke test.
 
 ---
 
@@ -231,7 +234,7 @@ Tasks:
 
 ## Phase 1 closeout status
 
-The implementation checklist above is complete in the current PR branch. The phase is not considered closed until the Ubuntu integration suite, clean Arch Linux job, and a smoke test on the maintained Hyprland desktop all pass. In particular, real Rofi parser/visual checks and user-session integrations cannot be inferred from headless CI.
+The implementation checklist above is complete in PR #13. The Ubuntu integration suite, clean Arch Linux job, ShellCheck, shfmt, Ruff, and mypy all pass in CI run #51767234527. The phase is not considered closed until the maintained Hyprland desktop smoke test is recorded; real Rofi parser/visual checks and the live Quickshell session cannot be inferred from headless CI.
 
 ## Development workflow
 
