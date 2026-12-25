@@ -490,7 +490,9 @@ restore_backup() {
   local -a manifest_lines=()
 
   (( EUID != 0 )) || die "refusing to restore as root; run this from your desktop user"
-  acquire_lock
+  if [[ "$dry_run" != 1 ]]; then
+    acquire_lock
+  fi
   [[ -d "$BACKUP_ROOT" && ! -L "$BACKUP_ROOT" ]] || die "no DexFlux backups exist"
 
   if [[ "$backup_id" == latest ]]; then
@@ -635,7 +637,12 @@ uninstall_module() {
 
   (( EUID != 0 )) || die "refusing to uninstall as root; run this from your desktop user"
   [[ "$name" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "invalid module name: $name"
-  acquire_lock
+  if [[ "$dry_run" == 1 ]]; then
+    [[ -d "$MODULE_ROOT" && ! -L "$MODULE_ROOT" ]] ||
+      die "module storage directory does not exist; nothing is installed"
+  else
+    acquire_lock
+  fi
   destination="$MODULE_ROOT/$name"
   [[ -d "$destination" && ! -L "$destination" ]] ||
     die "installed module not found or is a symlink: $name"
@@ -707,6 +714,22 @@ doctor() {
   else
     checks+=("{\"name\":\"user_config\",\"ok\":true,\"path\":$(json_quote "$CONFIG_FILE")}")
   fi
+
+  for name in module_root state_root backup_root installed_root lock_file; do
+    case "$name" in
+      module_root) actual="$MODULE_ROOT" ;;
+      state_root) actual="$STATE_ROOT" ;;
+      backup_root) actual="$BACKUP_ROOT" ;;
+      installed_root) actual="$INSTALLED_ROOT" ;;
+      lock_file) actual="$LOCK_FILE" ;;
+    esac
+    if path_has_symlink "$actual"; then
+      checks+=("{\"name\":$(json_quote "$name"),\"ok\":false,\"path\":$(json_quote "$actual"),\"detail\":\"symlinked path component\"}")
+      overall_ok=0
+    else
+      checks+=("{\"name\":$(json_quote "$name"),\"ok\":true,\"path\":$(json_quote "$actual")}")
+    fi
+  done
 
   for manifest in "$ROOT"/modules/*/manifest.tsv; do
     [[ -f "$manifest" && ! -L "$manifest" ]] || continue
