@@ -55,12 +55,12 @@ class WallpaperPaletteTests(unittest.TestCase):
             "#!/usr/bin/env python3\n"
             "import json, os, pathlib, re, sys\n"
             "args = sys.argv[1:]\n"
-            "if os.environ.get('MOCK_WALLUST_FAIL') == '1': raise SystemExit(9)\n"
+            "wallpaper = pathlib.Path(args[args.index('run') + 1]).name\n"
+            "if os.environ.get('MOCK_WALLUST_FAIL') == '1' and wallpaper == 'changed.png': raise SystemExit(9)\n"
             "config = pathlib.Path(args[args.index('--config-file') + 1]).read_text()\n"
             "target_match = re.search(r'target = (\"(?:[^\"\\\\]|\\\\.)*\")', config)\n"
             "if not target_match: raise SystemExit('missing target')\n"
             "target = pathlib.Path(json.loads(target_match.group(1)))\n"
-            "wallpaper = pathlib.Path(args[args.index('run') + 1]).name\n"
             "colors = {'one.png': ('#112233', '#445566'), 'two.png': ('#223344', '#556677'), 'changed.png': ('#334455', '#667788')}\n"
             "primary, secondary = colors[wallpaper]\n"
             "target.write_text(json.dumps({'accentPrimary': primary, 'spectrumSecondary': secondary}))\n"
@@ -119,7 +119,7 @@ class WallpaperPaletteTests(unittest.TestCase):
         self.assertFalse((self.cache / "dexflux/wallpaper-palettes/eDP-1.json").exists())
         self.assertTrue((self.cache / "dexflux/wallpaper-palettes/HDMI-A-1.json").exists())
 
-    def test_wallust_failure_clears_stale_palette(self):
+    def test_wallust_failure_clears_only_the_failed_monitor_palette(self):
         self.run_helper()
         self.env["MOCK_AWWW_JSON"] = self.provider_json(self.changed, self.two)
         self.env["MOCK_WALLUST_FAIL"] = "1"

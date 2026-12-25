@@ -113,6 +113,13 @@ Scope {
                 }
             }
 
+            Timer {
+                interval: 5000
+                repeat: true
+                running: true
+                onTriggered: monitorPalette.reload()
+            }
+
             Item {
                 anchors.fill: parent
                 Row {

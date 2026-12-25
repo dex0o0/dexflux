@@ -83,11 +83,7 @@ def read_cached(path: Path, monitor: str, wallpaper: str, stat: os.stat_result) 
     )
 
 
-def extract_palette(wallpaper: str, monitor: str, image_stat: os.stat_result, target: Path) -> None:
-    wallust = shutil.which("wallust")
-    if not wallust:
-        raise RuntimeError("wallust is not installed; using the visualizer fallback colors")
-
+def extract_palette(wallust: str, wallpaper: str, monitor: str, image_stat: os.stat_result, target: Path) -> None:
     with tempfile.TemporaryDirectory(prefix=".wallust-", dir=target.parent) as temporary:
         temp = Path(temporary)
         templates = temp / "templates"
@@ -176,6 +172,7 @@ def main() -> int:
         log(str(error))
         return 1
 
+    wallust = shutil.which("wallust")
     failed = False
     for monitor in document["monitors"]:
         target: Path | None = None
@@ -195,7 +192,12 @@ def main() -> int:
             image_stat = image.stat()
             if read_cached(target, name, wallpaper, image_stat):
                 continue
-            extract_palette(wallpaper, name, image_stat, target)
+            if wallust is None:
+                # A changed wallpaper invalidates the old palette; no Wallust
+                # means Quickshell should use its built-in fallback instead.
+                remove_generated(target)
+                continue
+            extract_palette(wallust, wallpaper, name, image_stat, target)
             log(f"updated palette for {name}")
         except (OSError, RuntimeError, subprocess.SubprocessError) as error:
             failed = True
