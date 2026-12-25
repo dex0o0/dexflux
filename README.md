@@ -30,9 +30,24 @@ Implemented opt-in modules (9):
   wallpaper path, a multi-monitor provider, and isolated optional Wallust palettes.
 - **waybar-updates** — read-only official repository update status for Waybar.
 
-All nine modules are opt-in. The merged baseline includes the initial foundation, installer hardening,
-personal integrations, Rofi cleanup, and the documentation refresh (PRs
-#1–#12). Core Foundation is implemented in [PR #13](https://github.com/dex0o0/dexflux/pull/13). Its Ubuntu tests, clean Arch tests, and quality gates passed in [CI run #51767234527](https://github.com/dex0o0/dexflux/actions/runs/51767234527); only the maintained-desktop smoke test remains before the phase can be closed. Track the final check in [`todo.md`](todo.md).
+All nine modules remain opt-in: install them individually or explicitly run the
+batch installer. **PRs #1–#20 are merged into `master`.** Recent milestones
+include Core Foundation hardening (PR [#13](https://github.com/dex0o0/dexflux/pull/13)),
+managed-vs-external integration detection (PRs [#14](https://github.com/dex0o0/dexflux/pull/14)
+and [#15](https://github.com/dex0o0/dexflux/pull/15)), the read-only multi-monitor
+Awww provider and per-monitor Quickshell palettes (PRs
+[#16](https://github.com/dex0o0/dexflux/pull/16) and
+[#17](https://github.com/dex0o0/dexflux/pull/17)), named-config path/startup fixes
+and scoped Quickshell IPC/dependency diagnostics (PRs
+[#18](https://github.com/dex0o0/dexflux/pull/18) and
+[#19](https://github.com/dex0o0/dexflux/pull/19)), and the `install --all`
+command (PR [#20](https://github.com/dex0o0/dexflux/pull/20)).
+
+The complete PR #20 CI run passed on Ubuntu, clean Arch Linux, and the quality
+job in [CI run #51783299516](https://github.com/dex0o0/dexflux/actions/runs/51783299516).
+The maintainer also tested the full nine-module installation on the maintained
+Arch/Hyprland desktop; no problems have been observed so far. Remaining
+desktop-specific checks are tracked in [`todo.md`](todo.md).
 
 ## Design principles
 
@@ -65,12 +80,13 @@ personal integrations, Rofi cleanup, and the documentation refresh (PRs
 ./install.sh restore latest --dry-run
 ~~~
 
-The `install --all` command validates every module and its command
-requirements before changing anything, then installs modules in name order
-under one installer lock. Each module receives its own backup. If a module
-fails during the batch, already completed modules remain installed and can be
-restored individually from their backups. Use `--dry-run` to inspect the
-whole batch without creating backups or changing files.
+The `install --all` command validates every module manifest and its command
+requirements before changing anything, then installs modules in deterministic
+name order under one installer lock. Each module receives its own backup.
+If a module fails during activation, already completed modules remain
+installed and their backups are retained for individual restore; the batch is
+not an all-or-nothing transaction. Use `--dry-run` to inspect the complete
+batch without creating backups or changing files.
 
 The installer does not use sudo and refuses to run as root. It does not install
 packages, update the system, install or replace graphics drivers, edit kernel
@@ -233,8 +249,14 @@ when that file is absent. User settings and generated state are outside the
 install tree. The visualizer reads an independent palette for each display, generated from
 that monitor's active wallpaper by the optional Wallust integration. Palette
 files are cached outside the installed module tree; the global
-`qml_color.json` remains reserved for the separate MaterialThemeLoader. See the [Quickshell module guide](modules/quickshell/README.md)
-for dependencies, optional integrations, IPC, license notices, and safe unlinking.
+`qml_color.json` remains reserved for the separate MaterialThemeLoader.
+The optional `hyprland-config` module contains guarded startup and keybind
+integration: when the DexFlux named config is linked, its Quickshell shortcuts
+use the scoped IPC helper rather than whichever default Quickshell config is
+active. The Quickshell module itself does not edit live Hyprland configuration.
+See the [Quickshell module guide](modules/quickshell/README.md) for
+dependencies, optional integrations, IPC, license notices, and safe unlinking.
+
 ## Rofi configuration
 
 The `rofi-config` module packages the supplied Rofi theme collection,
@@ -265,9 +287,9 @@ rofi -show calc -modi calc -no-show-match -no-sort \
 ~~~
 
 The module does not set a default theme, change Hyprland keybindings, or edit
-`~/.config/rofi`. Wallust colors remain a static snapshot for now; automatic
-palette generation is deferred until the Wallpaper Provider and Visualizer
-integration is designed. See [the Rofi module guide](modules/rofi-config/README.md)
+`~/.config/rofi`. Its supplied theme colors remain static; the per-monitor
+Wallpaper Provider and Quickshell palette integration do not currently
+regenerate Rofi themes automatically. See [the Rofi module guide](modules/rofi-config/README.md)
 and [the configuration audit](docs/rofi-config-audit.md) for details.
 
 ## Compatibility notes
@@ -285,11 +307,12 @@ See [the personal configuration audit](docs/my-hyprflux-audit.md) and
 ## Roadmap
 
 The implementation plan, phase exit criteria, outstanding work, and
-development workflow are tracked in [`todo.md`](todo.md). Core Foundation now
-has an XDG-aware CLI, read-only diagnostics, a versioned machine interface,
-manifest and threat-model documentation, and backup-based uninstall. Its
-remaining closeout gates are automated CI (including a clean Arch runner) and
-manual verification on a maintained desktop.
+development workflow are tracked in [`todo.md`](todo.md). Core Foundation,
+the multi-monitor wallpaper provider, per-monitor Quickshell palettes, named
+Quickshell startup/IPC integration, dependency diagnostics, and batch
+installation are merged. Automated Ubuntu/Arch/quality CI is green, and the
+full module installation has been exercised on the maintained desktop.
+Remaining visual/provider validation is listed in the roadmap.
 
 ## Development
 
@@ -301,12 +324,16 @@ bash tests/run.sh
 
 CI runs the integration suite on Ubuntu and clean Arch Linux, plus ShellCheck
 (error severity), `shfmt` on the core CLI, Ruff lint/format checks for maintained
-Python sources, and mypy on the Waybar helper. All three jobs passed in
+Python sources, and mypy on the Waybar helper. The complete three-job run for
+the latest batch-installer change passed in
+[CI run #51783299516](https://github.com/dex0o0/dexflux/actions/runs/51783299516);
+the Core Foundation checks also passed in
 [CI run #51767234527](https://github.com/dex0o0/dexflux/actions/runs/51767234527).
-The Rofi test suite performs static and regression checks; its real `-dump-theme`
-parser check is skipped when Rofi is not installed on the runner. A maintained-
-desktop smoke test with Rofi (and optional `rofi-calc`/Qalculate) and the live
-Quickshell configuration remains required before closing Phase 1.
+The Rofi test suite includes static/regression checks; its real `-dump-theme`
+parser check is skipped when Rofi is unavailable on the runner, so a real
+Rofi parser/visual review remains an explicit desktop validation item. The
+maintainer has already exercised the full module installation and the live
+Quickshell setup on the maintained desktop.
 
 Each module has its own README with install and manual integration notes.
 The reminder UI needs the `remind` CLI built by the optional HyprTools module.

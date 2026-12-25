@@ -16,48 +16,59 @@ DexFlux is an enhancement layer, not a distribution installer or a replacement f
 - [x] **CLI-first:** the command-line interface is the primary interface.
 - [x] **Composable integrations:** Rofi, Waybar, Quickshell, and systemd user services can call DexFlux commands or consume documented output.
 - [ ] A standalone graphical control center is out of scope for the initial releases. Reconsider only after the CLI and module interfaces are stable.
-- [ ] Keep modules independently installable and removable.
-- [ ] Prefer user-level operation. Any unavoidable privileged operation must be isolated, explained, and explicitly authorized.
-- [ ] Never silently rewrite existing Hyprland, Waybar, Rofi, Quickshell, firewall, network, power, or startup configuration.
+- [x] Keep modules independently installable and removable; support an explicit `install --all` batch without removing individual-module workflows.
+- [x] Prefer user-level operation. The core installer refuses root; any unavoidable privileged operation must be isolated, explained, and explicitly authorized.
+- [x] Never silently rewrite existing Hyprland, Waybar, Rofi, Quickshell, firewall, network, power, or startup configuration.
 
 ## Current repository status
 
-**Snapshot:** 2026-12-25, after PR [#12](https://github.com/dex0o0/dexflux/pull/12) was merged; Phase 1 implementation is in [PR #13](https://github.com/dex0o0/dexflux/pull/13).
+**Snapshot:** 2026-12-25, after PR [#20](https://github.com/dex0o0/dexflux/pull/20)
+was merged into `master`.
 
-- [x] PRs **#1–#12 are merged** into `master`; Phase 1 is implemented on the open review branch `feat/core-foundation-completion` (PR #13).
+- [x] PRs **#1–#20 are merged** into `master`; the milestones below describe
+  the currently merged implementation baseline.
 - [x] The repository contains **9 opt-in modules**: `hyprland-config`,
   `hyprtools`, `personal-scripts`, `quickshell`, `remind-rofi`,
   `rofi-config`, `sleep-manager`, `wallpaper-sync`, and
   `waybar-updates`.
 - [x] **Installer foundation and hardening:** explicit manifest allowlists,
-  validation of paths/modes, backup metadata checks, safe restore behavior,
-  rollback improvements, and failure-injection tests (PRs [#1](https://github.com/dex0o0/dexflux/pull/1),
-  [#3](https://github.com/dex0o0/dexflux/pull/3), and
-  [#6](https://github.com/dex0o0/dexflux/pull/6)).
-- [x] **Wallpaper Sync:** version-independent Awww cache discovery and a
-  stable user-local wallpaper path (PR [#2](https://github.com/dex0o0/dexflux/pull/2));
-  real multi-monitor/provider behavior is still incomplete.
-- [x] **Personal integrations:** script collection and Hyprland configuration
-  migrated as opt-in modules; targeted migration corrections and audit notes
-  are included (PRs [#5](https://github.com/dex0o0/dexflux/pull/5) and
-  [#9](https://github.com/dex0o0/dexflux/pull/9)).
-- [x] **Quickshell:** overview, search, and CAVA spectrum packaged as a separate
-  named configuration (PR [#8](https://github.com/dex0o0/dexflux/pull/8)).
-- [x] **Rofi:** 24 supplied themes packaged, then duplicate/typo issues fixed
-  and calculator theme redesigned (PRs [#10](https://github.com/dex0o0/dexflux/pull/10)
-  and [#11](https://github.com/dex0o0/dexflux/pull/11)).
-- [x] Supporting modules include policy-aware sleep actions, read-only Waybar
-  update status, the Remind front-end, and the pinned-source HyprTools builder.
-- [x] PR #11's full CI suite passed: 25 Python unit tests plus the repository
-  integration checks. The real Rofi parser check was skipped because Rofi was
-  not installed on the runner; desktop-level visual testing is still needed.
-- [x] **Core Foundation implementation and automated validation:** PR #13 adds
-  XDG-aware paths, Manifest v1, backup-based uninstall, read-only doctor, a
-  versioned JSON contract, threat-model documentation, expanded regression
-  tests, and CI quality gates. Ubuntu integration tests, clean Arch tests, and
-  quality checks all passed in [CI run #51767234527](https://github.com/dex0o0/dexflux/actions/runs/51767234527).
-- [ ] **Final desktop smoke test:** verify the CLI on the maintained Arch setup
-  and perform Rofi/Quickshell session checks before considering Phase 1 closed.
+  path/mode validation, backup metadata checks, safe restore, rollback,
+  failure-injection tests, and SHA-256 managed-install tracking (PRs
+  [#1](https://github.com/dex0o0/dexflux/pull/1),
+  [#3](https://github.com/dex0o0/dexflux/pull/3),
+  [#6](https://github.com/dex0o0/dexflux/pull/6), and
+  [#13](https://github.com/dex0o0/dexflux/pull/13)).
+- [x] **Batch installation:** `install --all [--dry-run]` preflights every
+  module, holds one installer lock for a real batch, and creates one
+  independently restorable backup per module (PR
+  [#20](https://github.com/dex0o0/dexflux/pull/20)).
+- [x] **Wallpaper Provider:** read-only, versioned Awww JSON API with
+  per-monitor metadata, wallpaper paths, monitor filtering, and strict
+  validation (PR [#16](https://github.com/dex0o0/dexflux/pull/16)).
+- [x] **Per-monitor Quickshell palettes:** independent Wallust palette/cache
+  per active monitor, isolated from the user's global Wallust configuration,
+  with live refresh and fallback colors (PR
+  [#17](https://github.com/dex0o0/dexflux/pull/17)).
+- [x] **Quickshell runtime integration:** named-config path resolution and
+  startup (PR [#18](https://github.com/dex0o0/dexflux/pull/18)), plus
+  scoped IPC, dependency diagnostics, and guarded shortcuts in the bundled
+  Hyprland Lua config (PR
+  [#19](https://github.com/dex0o0/dexflux/pull/19)).
+- [x] **Doctor integration detection:** distinguish DexFlux-managed modules
+  from recognized external desktop artifacts (PRs
+  [#14](https://github.com/dex0o0/dexflux/pull/14) and
+  [#15](https://github.com/dex0o0/dexflux/pull/15)).
+- [x] **Personal integrations and UI modules:** migrated Hyprland/scripts,
+  Quickshell, and Rofi collections plus supporting sleep, Waybar, Remind,
+  and HyprTools modules (PRs #5 and #8–#11).
+- [x] PR #20 CI passed all three jobs (Ubuntu integration tests, clean Arch
+  tests, and quality checks) in
+  [CI run #51783299516](https://github.com/dex0o0/dexflux/actions/runs/51783299516).
+- [x] The maintainer tested `./install.sh install --all` on the maintained
+  Arch/Hyprland desktop; the complete installation worked and no problems
+  had been observed at the time of this update.
+- [ ] Complete and record the real Rofi `-dump-theme` parser/visual review;
+  headless CI may skip that check when Rofi is unavailable.
 
 The project is an add-on layer for an already working Arch Linux + Hyprland
 system. Packaging a configuration does not activate it or replace the user's
@@ -79,6 +90,8 @@ live setup.
 - [x] Review race/symlink boundaries and document the threat model, including the explicit same-user TOCTOU limitation (`docs/installer-threat-model.md`).
 - [x] Define Manifest v1 and test comments, nested paths, spaces, optional module metadata, malformed rows, traversal, and symlinked parents (`docs/module-manifest.md`).
 - [x] Add backup-based uninstall with SHA-256 modification detection, explicit `--force`, and restore support.
+- [x] Add `install --all [--dry-run]` with complete preflight, deterministic module order, one batch lock, per-module backups, and clear partial-failure recovery boundaries (PR [#20](https://github.com/dex0o0/dexflux/pull/20)).
+- [x] Test batch dry-run, all-module installation, backup creation, and invalid option combinations in CI.
 
 ### XDG and configuration
 
@@ -88,7 +101,7 @@ live setup.
 
 ### Diagnostics and CLI
 
-- [x] Implement read-only `doctor` for core command availability, XDG path safety, user configuration, source manifests/payloads, module requirements, and installed-module integrity. Session-specific and external integration probes are deliberately deferred until those integrations expose stable read-only APIs.
+- [x] Implement read-only `doctor` for core command availability, XDG path safety, user configuration, source manifests/payloads, module requirements, installed-module integrity, and narrowly defined external desktop integration detection. Detection reports evidence paths and never mutates configurations (PRs [#13](https://github.com/dex0o0/dexflux/pull/13), [#14](https://github.com/dex0o0/dexflux/pull/14), and [#15](https://github.com/dex0o0/dexflux/pull/15)).
 - [x] Standardize core CLI help, syntax/operational exit codes, error messages, and progress/warning streams.
 - [x] Provide versioned JSON output (`schema_version: 1`) for `list`, `check`, and `doctor`; document the consumer contract in `docs/cli-contract.md`.
 - [x] Provide `--dry-run` for core install, uninstall, and restore mutations; `check` remains read-only.
@@ -99,10 +112,11 @@ live setup.
 - [x] Add ShellCheck, `shfmt`, Ruff lint/format, and mypy quality gates to CI.
 - [x] Close the `DEXFLUX_EMOJI_DATA` here-document in `RofiEmoji.sh`; the repository-wide `bash -n` pass now checks this file too.
 - [x] Pass the clean Arch Linux CI job and the Ubuntu integration job; all quality gates also pass in [CI run #51767234527](https://github.com/dex0o0/dexflux/actions/runs/51767234527).
-- [ ] Verify the changes on the maintained desktop, including a Rofi parser/visual check and the existing Quickshell configuration.
+- [x] Run the full `install --all` flow on the maintained Arch/Hyprland desktop; the user reported that all modules installed and worked without observed problems.
+- [ ] Complete and record the real Rofi parser/visual check; this is distinct from the successful headless CI jobs.
 - [x] Document core runtime requirements and Hyprland API baseline in `docs/compatibility.md`. Awww cache layouts remain best-effort; a minimum certified Awww version is not claimed until real cache fixtures are collected.
 
-**Phase exit criteria:** core installer transactions are backup/rollback based and serialized; uninstall detects modifications; diagnostics are read-only; XDG paths and Manifest v1 are documented and tested. Ubuntu and clean Arch CI plus all quality gates are green. The only remaining closeout item is the maintained-desktop smoke test.
+**Phase exit criteria:** core installer transactions are backup/rollback based and serialized; uninstall detects modifications; batch install preflights all modules; diagnostics are read-only; XDG paths and Manifest v1 are documented and tested. Ubuntu and clean Arch CI plus all quality gates are green. The full installation has been exercised on the maintained desktop. The remaining explicit closeout item is the real Rofi parser/visual review.
 
 ---
 
@@ -112,31 +126,32 @@ live setup.
 
 ### Wallpaper Provider
 
-- [x] Review and merge PR [#2](https://github.com/dex0o0/dexflux/pull/2).
-- [ ] Validate Awww cache discovery with real cache files and more than one monitor.
-- [ ] Support multiple monitors without assuming a single global wallpaper.
-- [ ] Define a stable command/API for listing monitors, reading the current wallpaper, and retrieving its palette.
-- [ ] Add robust handling for missing cache entries, deleted images, disconnected monitors, and unsupported Awww versions.
+- [x] Review and merge the initial Wallpaper Sync foundation (PR [#2](https://github.com/dex0o0/dexflux/pull/2)).
+- [x] Add a read-only provider using Awww's supported `awww query -j` interface.
+- [x] Expose a versioned JSON schema with independent monitor metadata, wallpaper paths, availability, monitor filtering, and strict validation (PR [#16](https://github.com/dex0o0/dexflux/pull/16)).
+- [x] Preserve the cache-based Wallpaper Sync command and the focused-monitor compatibility symlink.
+- [x] Handle missing/no wallpaper data, invalid provider JSON, duplicate monitor names, and strict validation failures in regression tests.
 - [x] Keep Wallust refresh optional and explicit via `wallpaper-sync.sh --wallust`; it is not run automatically.
-- [ ] Define multi-monitor provider behavior and per-monitor wallpaper lookup; an explicit monitor selector is not yet a complete provider API.
-- [ ] Add fixtures based on real Awww cache formats to prevent regressions.
+- [ ] Collect and retain representative real Awww outputs from the maintained desktop as compatibility fixtures; do not claim a certified minimum Awww version until these are covered.
 
 ### Per-monitor color palettes
 
-- [ ] Define a small, stable palette schema (background, foreground, accent, and optional additional colors).
-- [ ] Associate each palette with the monitor and wallpaper that produced it.
-- [ ] Cache palettes safely and invalidate them when the wallpaper changes.
-- [ ] Provide a fallback palette when extraction fails; never make a consumer crash because colors are unavailable.
+- [x] Generate an isolated Wallust palette JSON for each active Awww monitor (PR [#17](https://github.com/dex0o0/dexflux/pull/17)).
+- [x] Associate each palette with its monitor and wallpaper; cache by monitor, wallpaper path, modification time, and file size under the XDG cache directory.
+- [x] Isolate Wallust with a temporary config/template, disabled hooks, and skipped terminal sequences; do not read or modify the user's global Wallust configuration.
+- [x] Provide built-in fallback colors when palette generation or image access fails.
+- [x] Refresh provider data periodically so wallpaper changes can update the corresponding monitor palette.
+- [ ] Record a live two-monitor validation covering different wallpapers, wallpaper changes, and fallback behavior.
 
 ### Quickshell Visualizer integration
 
 - [x] Locate and inspect the existing Quickshell visualizer source before changing it.
-- [ ] Identify the monitor hosting the visualizer and request that monitor's palette.
-- [ ] Update the visualizer colors when its monitor's wallpaper changes or when the visualizer moves to another monitor.
-- [x] Preserve the existing `Super + Shift + V` interaction; the module exposes the `spectrum` IPC toggle and does not install or replace the user's bind.
-- [ ] Test independent palettes on internal and external displays and verify graceful fallback behavior.
+- [x] Make each spectrum panel load and watch only its own monitor palette (PR [#17](https://github.com/dex0o0/dexflux/pull/17)).
+- [x] Keep the existing `Super + Shift + V` behavior through a named-config-scoped IPC helper when the DexFlux Quickshell setup is linked (PR [#19](https://github.com/dex0o0/dexflux/pull/19)).
+- [x] Add a Quickshell doctor for required commands/QML imports and optional feature dependencies; it reports missing tools without installing packages.
+- [ ] Record a live check that independent palettes remain correct when the visualizer is opened on internal and external displays.
 
-**Phase exit criteria:** the visualizer uses the wallpaper palette of its own display, not a machine-wide or single-wallpaper palette.
+**Phase exit criteria:** each visualizer instance uses the palette for its own display, wallpaper changes refresh the matching palette, and missing palettes degrade to built-in colors. The implementation and regression tests are merged; representative real-device validation remains to be recorded.
 
 ---
 
@@ -219,22 +234,31 @@ Tasks:
 ## Phase 6 — Integration, Documentation & Stable Release
 
 - [x] Port the personal helper collection as an opt-in module; keep backup copies, live keybinds, and private configuration out. The supplied `brightness-control` and `rofi-search` ELF compatibility helpers are retained there; reproducible builds are also available through the separate pinned-source `hyprtools` module.
-- [x] Package the supplied Quickshell overview/search and CAVA spectrum as an opt-in named configuration. Per-monitor palettes remain a Phase 2 follow-up.
+- [x] Package the supplied Quickshell overview/search and CAVA spectrum as an opt-in named configuration; per-monitor palettes are now implemented (PR [#17](https://github.com/dex0o0/dexflux/pull/17)).
 - [x] Package the supplied Rofi theme collection as an opt-in `rofi-config` module, then fix the duplicated brightness theme, column typos, wallpaper declarations, and redesign the calculator theme (PRs #10 and #11). Optional interactive Rofi front-ends remain separate follow-up work; keep the CLI usable without Rofi.
 - [x] Add the read-only official repository update-status helper for Waybar (`waybar-updates`).
 - [ ] Add further Waybar modules only where they provide useful at-a-glance state.
-- [x] Expose documented Quickshell integration points where appropriate through the optional module and its IPC target.
-- [x] Keep the existing `Super + Shift + V` spectrum toggle intact; the module does not install or rewrite the keybind.
+- [x] Expose documented Quickshell integration points, named-config-scoped IPC, and a dependency doctor through the optional module (PRs [#18](https://github.com/dex0o0/dexflux/pull/18) and [#19](https://github.com/dex0o0/dexflux/pull/19)).
+- [x] Preserve the spectrum toggle through guarded, named-config-scoped shortcuts in the optional `hyprland-config` Lua payload; the Quickshell module itself does not alter live user keybinds (PR [#19](https://github.com/dex0o0/dexflux/pull/19)).
 - [ ] Publish English and Persian documentation.
 - [ ] Provide installation, upgrade, uninstall, backup, restore, and troubleshooting guides.
-- [ ] Test on a clean Arch Linux install and on the maintained development setup.
+- [x] Run the automated suite in the clean Arch Linux CI container and test the full `install --all` flow on the maintained Arch/Hyprland setup; keep the real Rofi parser/visual check as a separate open item.
 - [ ] Review permissions, filesystem boundaries, network changes, and service behavior.
 - [ ] Define compatibility policy and release/versioning rules.
 - [ ] Prepare a `v1.0.0` release only after all required checks pass.
 
 ## Phase 1 closeout status
 
-The implementation checklist above is complete in PR #13. The Ubuntu integration suite, clean Arch Linux job, ShellCheck, shfmt, Ruff, and mypy all pass in CI run #51767234527. The phase is not considered closed until the maintained Hyprland desktop smoke test is recorded; real Rofi parser/visual checks and the live Quickshell session cannot be inferred from headless CI.
+The Core Foundation implementation is merged (PR [#13](https://github.com/dex0o0/dexflux/pull/13)).
+The Ubuntu integration suite, clean Arch Linux job, ShellCheck, shfmt, Ruff, and
+mypy passed in [CI run #51767234527](https://github.com/dex0o0/dexflux/actions/runs/51767234527).
+The batch-installer follow-up is also merged (PR
+[#20](https://github.com/dex0o0/dexflux/pull/20)); all three CI jobs passed in
+[CI run #51783299516](https://github.com/dex0o0/dexflux/actions/runs/51783299516).
+The maintainer has run the full `install --all` workflow on the maintained
+Arch/Hyprland desktop and reported no observed problems. Keep the separate
+Rofi parser/visual review open until it is explicitly recorded; headless CI
+does not prove visual correctness.
 
 ## Development workflow
 
