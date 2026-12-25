@@ -4,6 +4,8 @@ set -Eeuo pipefail
 CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
 CACHE_ROOT="$CACHE_HOME/awww"
 STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
+[[ "$CACHE_HOME" == /* ]] || CACHE_HOME="$HOME/.cache"
+[[ "$STATE_HOME" == /* ]] || STATE_HOME="$HOME/.local/state"
 STATE_DIR="$STATE_HOME/dexflux/wallpaper"
 CURRENT_LINK="$STATE_DIR/current"
 
