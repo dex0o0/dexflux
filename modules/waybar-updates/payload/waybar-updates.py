@@ -62,7 +62,9 @@ def query_status() -> dict[str, str]:
 def cache_directory() -> Path:
     override = os.environ.get("DEXFLUX_CACHE_DIR")
     if override:
-        return Path(override).expanduser()
+        custom = Path(override).expanduser()
+        if custom.is_absolute():
+            return custom
     override = os.environ.get("XDG_CACHE_HOME")
     base = Path(override).expanduser() if override else Path.home() / ".cache"
     if not base.is_absolute():
