@@ -7,9 +7,10 @@ DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
-for value in "$DATA_HOME" "$STATE_HOME" "$CONFIG_HOME" "$CACHE_HOME"; do
-  [[ "$value" == /* ]] || { printf "dexflux: error: XDG directories must be absolute paths\\n" >&2; exit 1; }
-done
+[[ "$DATA_HOME" == /* ]] || DATA_HOME="$HOME/.local/share"
+[[ "$STATE_HOME" == /* ]] || STATE_HOME="$HOME/.local/state"
+[[ "$CONFIG_HOME" == /* ]] || CONFIG_HOME="$HOME/.config"
+[[ "$CACHE_HOME" == /* ]] || CACHE_HOME="$HOME/.cache"
 MODULE_ROOT="$DATA_HOME/dexflux/modules"
 STATE_ROOT="$STATE_HOME/dexflux"
 BACKUP_ROOT="$STATE_ROOT/backups"
@@ -31,9 +32,49 @@ No packages, drivers, system files, or existing desktop configs are changed.
 USAGE
 }
 
-die() { printf 'dexflux: error: %s\n' "$*" >&2; exit 1; }
-info() { printf 'dexflux: %s\n' "$*"; }
+json_quote() {
+  local value="$1"
+  value="${value//\\/\\\\}"
+  value="${value//\"/\\\"}"
+  value="${value//$'\n'/\\n}"
+  value="${value//$'\r'/\\r}"
+  value="${value//$'\t'/\\t}"
+  printf '"%s"' "$value"
+}
+
+die() {
+  if (( JSON_OUTPUT )); then
+    printf '{"schema_version":1,"ok":false,"error":'
+    json_quote "$*"
+    printf '}\n'
+  else
+    printf 'dexflux: error: %s\n' "$*" >&2
+  fi
+  exit 1
+}
+
+info() {
+  if (( JSON_OUTPUT )); then
+    printf 'dexflux: %s\n' "$*" >&2
+  else
+    printf 'dexflux: %s\n' "$*"
+  fi
+}
+
 warn() { printf 'dexflux: warning: %s\n' "$*" >&2; }
+
+path_has_symlink() {
+  local path="$1" current="/" part
+  local -a segments=()
+  [[ "$path" == /* ]] || return 0
+  IFS='/' read -r -a segments <<< "${path#/}"
+  for part in "${segments[@]}"; do
+    [[ -n "$part" ]] || continue
+    current="${current%/}/$part"
+    [[ ! -L "$current" ]] || return 0
+  done
+  return 1
+}
 
 safe_mkdir_tree() {
   local path="${1%/}" current="/" part
