@@ -15,7 +15,6 @@ local scriptsDir = Home .. "/.config/hypr/scripts"
 local UserScripts = Home .. "/.config/hypr/UserScripts"
 local UserConfigs = Home .. "/.config/hypr/UserConfigs"
 local dataHome = os.getenv("XDG_DATA_HOME") or (Home .. "/.local/share")
-local dataHome = os.getenv("XDG_DATA_HOME") or (Home .. "/.local/share")
 if dataHome:sub(1, 1) ~= "/" then
     dataHome = Home .. "/.local/share"
 end
@@ -234,6 +233,7 @@ hl.bind(
 
 -- Restored personal keybinds (Dex)
 
+-- Register Quickshell shortcuts only when the DexFlux named config is linked.
 if quickshellIsConfigured() then
     local quickshellIpc = shellQuote(quickshellLauncher) .. " ipc "
     hl.bind("SUPER + A", hl.dsp.exec_cmd(quickshellIpc .. "overview toggle"), {
@@ -243,7 +243,6 @@ if quickshellIsConfigured() then
         description = "Toggle DexFlux Audio Spectrum",
     })
 end
--- Quickshell shortcuts are registered below only when the DexFlux config is linked.
 
 hl.bind("SUPER + W", hl.dsp.exec_cmd("skwd-wall-v2"))
 
