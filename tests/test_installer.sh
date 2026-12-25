@@ -342,7 +342,7 @@ rm "$CONFIG_ROOT/quickshell/dexflux"
 mkdir -p "$TEMP/other-quickshell"
 ln -s "$TEMP/other-quickshell" "$CONFIG_ROOT/quickshell/dexflux"
 bash "$ROOT/install.sh" doctor --json > "$TEMP/doctor.json" || true
-python3 - "$TEMP/doctor.json" <<'PY'
+python3 - "$TEMP/doctor.json" "$CONFIG_ROOT/quickshell/dexflux" <<'PY'
 import json
 import sys
 
@@ -350,7 +350,7 @@ with open(sys.argv[1], encoding="utf-8") as stream:
     report = json.load(stream)
 quickshell = next(module for module in report["modules"] if module["name"] == "quickshell")
 assert quickshell["integration_status"] == "external"
-assert quickshell["integration_paths"] == [sys.argv[2]] if len(sys.argv) > 2 else quickshell["integration_paths"]
+assert quickshell["integration_paths"] == [sys.argv[2]]
 PY
 
 echo "installer failure-injection tests passed"
