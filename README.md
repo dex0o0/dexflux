@@ -20,6 +20,8 @@ Implemented opt-in modules:
 - **personal-scripts** — a compatibility collection of 76 active scripts from
   the personal HyprFlux setup, with high-risk/platform-specific helpers kept
   non-executable for manual review.
+- **quickshell** — an opt-in overview, application search, and CAVA spectrum
+  configuration with a separate named config and safe link/unlink helper.
 
 The project is in early development. New modules are added independently and
 remain opt-in.
@@ -126,6 +128,30 @@ files remain GPL-3.0, and the ArchWiki wallpaper-rotation example retains its
 CC BY-SA 4.0 attribution. These terms are documented in the module notices;
 the repository's MIT license does not override them.
 
+## Quickshell integration
+
+The quickshell module packages the supplied Quickshell tree as a separately
+named configuration. It includes the overview/search interface and the CAVA
+spectrum visualizer without replacing the default Quickshell config or editing
+Hyprland keybinds.
+
+~~~bash
+./install.sh check quickshell
+./install.sh install --module quickshell --dry-run
+./install.sh install --module quickshell
+~/.local/share/dexflux/modules/quickshell/quickshell.sh link --dry-run
+~/.local/share/dexflux/modules/quickshell/quickshell.sh link
+~/.local/share/dexflux/modules/quickshell/quickshell.sh launch
+~~~
+
+The helper creates a named config link at ~/.config/quickshell/dexflux and
+copies a starter settings file to ~/.config/dexflux/quickshell/config.json only
+when that file is absent. User settings and generated state are outside the
+install tree. The visualizer reads the existing generated qml_color.json
+palette when present; the generated file and personal assets are not bundled.
+Per-monitor wallpaper palettes remain a follow-up to the multi-monitor
+Wallpaper Provider. See the [Quickshell module guide](modules/quickshell/README.md)
+for dependencies, optional integrations, IPC, license notices, and safe unlinking.
 ## Compatibility notes
 
 The inspected personal configuration uses the Hyprland Lua API, Foot, Thunar,

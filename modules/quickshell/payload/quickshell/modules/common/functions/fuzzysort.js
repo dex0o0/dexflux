@@ -1,240 +1,102 @@
 .pragma library
 
-// https://github.com/farzher/fuzzysort
-// License: MIT | Copyright (c) 2018 Stephen Kamenar
-// A copy of the license is available in the `licenses` folder of this repository
+// Small Quickshell-oriented fuzzy matcher.
+// It keeps the prepare()/go() API used by AppSearch without a runtime package.
 
-var single =  (search, target) => {
-    if(!search || !target) return NULL
-
-    var preparedSearch = getPreparedSearch(search)
-    if(!isPrepared(target)) target = getPrepared(target)
-
-    var searchBitflags = preparedSearch.bitflags
-    if((searchBitflags & target._bitflags) !== searchBitflags) return NULL
-
-    return algorithm(preparedSearch, target)
+function normalize(value) {
+    return String(value ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 
-var go = (search, targets, options) => {
-    if(!search) return options?.all ? all(targets, options) : noResults
-
-    var preparedSearch = getPreparedSearch(search)
-    var searchBitflags = preparedSearch.bitflags
-    var containsSpace  = preparedSearch.containsSpace
-
-    var threshold = denormalizeScore( options?.threshold || 0 )
-    var limit     = options?.limit || INFINITY
-
-    var resultsLen = 0; var limitedCount = 0
-    var targetsLen = targets.length
-
-    function push_result(result) {
-    if(resultsLen < limit) { q.add(result); ++resultsLen }
-    else {
-        ++limitedCount
-        if(result._score > q.peek()._score) q.replaceTop(result)
-    }
-    }
-
-    // This code is copy/pasted 3 times for performance reasons [options.key, options.keys, no keys]
-
-    // options.key
-    if(options?.key) {
-    var key = options.key
-    for(var i = 0; i < targetsLen; ++i) { var obj = targets[i]
-        var target = getValue(obj, key)
-        if(!target) continue
-        if(!isPrepared(target)) target = getPrepared(target)
-
-        if((searchBitflags & target._bitflags) !== searchBitflags) continue
-        var result = algorithm(preparedSearch, target)
-        if(result === NULL) continue
-        if(result._score < threshold) continue
-
-        result.obj = obj
-        push_result(result)
-    }
-
-    // options.keys
-    } else if(options?.keys) {
-    var keys = options.keys
-    var keysLen = keys.length
-
-    outer: for(var i = 0; i < targetsLen; ++i) { var obj = targets[i]
-
-        { // early out based on bitflags
-        var keysBitflags = 0
-        for (var keyI = 0; keyI < keysLen; ++keyI) {
-            var key = keys[keyI]
-            var target = getValue(obj, key)
-            if(!target) { tmpTargets[keyI] = noTarget; continue }
-            if(!isPrepared(target)) target = getPrepared(target)
-            tmpTargets[keyI] = target
-
-            keysBitflags |= target._bitflags
-        }
-
-        if((searchBitflags & keysBitflags) !== searchBitflags) continue
-        }
-
-        if(containsSpace) for(let i=0; i<preparedSearch.spaceSearches.length; i++) keysSpacesBestScores[i] = NEGATIVE_INFINITY
-
-        for (var keyI = 0; keyI < keysLen; ++keyI) {
-        target = tmpTargets[keyI]
-        if(target === noTarget) { tmpResults[keyI] = noTarget; continue }
-
-        tmpResults[keyI] = algorithm(preparedSearch, target, /*allowSpaces=*/false, /*allowPartialMatch=*/containsSpace)
-        if(tmpResults[keyI] === NULL) { tmpResults[keyI] = noTarget; continue }
-
-        // todo: this seems weird and wrong. like what if our first match wasn't good. this should just replace it instead of averaging with it
-        // if our second match isn't good we ignore it instead of averaging with it
-        if(containsSpace) for(let i=0; i<preparedSearch.spaceSearches.length; i++) {
-            if(allowPartialMatchScores[i] > -1000) {
-            if(keysSpacesBestScores[i] > NEGATIVE_INFINITY) {
-                var tmp = (keysSpacesBestScores[i] + allowPartialMatchScores[i]) / 4/*bonus score for having multiple matches*/
-                if(tmp > keysSpacesBestScores[i]) keysSpacesBestScores[i] = tmp
-            }
-            }
-            if(allowPartialMatchScores[i] > keysSpacesBestScores[i]) keysSpacesBestScores[i] = allowPartialMatchScores[i]
-        }
-        }
-
-        if(containsSpace) {
-        for(let i=0; i<preparedSearch.spaceSearches.length; i++) { if(keysSpacesBestScores[i] === NEGATIVE_INFINITY) continue outer }
-        } else {
-        var hasAtLeast1Match = false
-        for(let i=0; i < keysLen; i++) { if(tmpResults[i]._score !== NEGATIVE_INFINITY) { hasAtLeast1Match = true; break } }
-        if(!hasAtLeast1Match) continue
-        }
-
-        var objResults = new KeysResult(keysLen)
-        for(let i=0; i < keysLen; i++) { objResults[i] = tmpResults[i] }
-
-        if(containsSpace) {
-        var score = 0
-        for(let i=0; i<preparedSearch.spaceSearches.length; i++) score += keysSpacesBestScores[i]
-        } else {
-        // todo could rewrite this scoring to be more similar to when there's spaces
-        // if we match multiple keys give us bonus points
-        var score = NEGATIVE_INFINITY
-        for(let i=0; i<keysLen; i++) {
-            var result = objResults[i]
-            if(result._score > -1000) {
-            if(score > NEGATIVE_INFINITY) {
-                var tmp = (score + result._score) / 4/*bonus score for having multiple matches*/
-                if(tmp > score) score = tmp
-            }
-            }
-            if(result._score > score) score = result._score
-        }
-        }
-
-        objResults.obj = obj
-        objResults._score = score
-        if(options?.scoreFn) {
-        score = options.scoreFn(objResults)
-        if(!score) continue
-        score = denormalizeScore(score)
-        objResults._score = score
-        }
-
-        if(score < threshold) continue
-        push_result(objResults)
-    }
-
-    // no keys
-    } else {
-    for(var i = 0; i < targetsLen; ++i) { var target = targets[i]
-        if(!target) continue
-        if(!isPrepared(target)) target = getPrepared(target)
-
-        if((searchBitflags & target._bitflags) !== searchBitflags) continue
-        var result = algorithm(preparedSearch, target)
-        if(result === NULL) continue
-        if(result._score < threshold) continue
-
-        push_result(result)
-    }
-    }
-
-    if(resultsLen === 0) return noResults
-    var results = new Array(resultsLen)
-    for(var i = resultsLen - 1; i >= 0; --i) results[i] = q.poll()
-    results.total = resultsLen + limitedCount
-    return results
+function prepare(target) {
+    const text = String(target ?? "");
+    return { _dexfluxPrepared: true, target: text, _targetLower: normalize(text) };
 }
 
-
-// this is written as 1 function instead of 2 for minification. perf seems fine ...
-// except when minified. the perf is very slow
-var highlight = (result, open='<b>', close='</b>') => {
-    var callback = typeof open === 'function' ? open : undefined
-
-    var target      = result.target
-    var targetLen   = target.length
-    var indexes     = result.indexes
-    var highlighted = ''
-    var matchI      = 0
-    var indexesI    = 0
-    var opened      = false
-    var parts       = []
-
-    for(var i = 0; i < targetLen; ++i) { var char = target[i]
-    if(indexes[indexesI] === i) {
-        ++indexesI
-        if(!opened) { opened = true
-        if(callback) {
-            parts.push(highlighted); highlighted = ''
-        } else {
-            highlighted += open
-        }
-        }
-
-        if(indexesI === indexes.length) {
-        if(callback) {
-            highlighted += char
-            parts.push(callback(highlighted, matchI++)); highlighted = ''
-            parts.push(target.substr(i+1))
-        } else {
-            highlighted += char + close + target.substr(i+1)
-        }
-        break
-        }
-    } else {
-        if(opened) { opened = false
-        if(callback) {
-            parts.push(callback(highlighted, matchI++)); highlighted = ''
-        } else {
-            highlighted += close
-        }
-        }
-    }
-    highlighted += char
-    }
-
-    return callback ? parts : highlighted
+function readPath(object, path) {
+    if (typeof path === "function") return path(object);
+    if (Array.isArray(path)) return path.reduce((value, key) => value == null ? undefined : value[key], object);
+    return String(path).split(".").reduce((value, key) => value == null ? undefined : value[key], object);
 }
 
-
-var prepare = (target) => {
-    if(typeof target === 'number') target = ''+target
-    else if(typeof target !== 'string') target = ''
-    var info = prepareLowerInfo(target)
-    return new_result(target, {_targetLower:info._lower, _targetLowerCodes:info.lowerCodes, _bitflags:info.bitflags})
+function scoreToken(token, target) {
+    if (!token) return { score: 1, indexes: [] };
+    const exact = target.indexOf(token);
+    if (exact >= 0) {
+        const indexes = [];
+        for (let i = 0; i < token.length; i++) indexes.push(exact + i);
+        const prefixBonus = exact === 0 ? 0.35 : 0.18 / (1 + exact);
+        return { score: 0.72 + prefixBonus + 0.12 / (1 + Math.max(0, target.length - token.length)), indexes };
+    }
+    const indexes = [];
+    let cursor = 0;
+    let gaps = 0;
+    for (let i = 0; i < token.length; i++) {
+        const found = target.indexOf(token[i], cursor);
+        if (found < 0) return null;
+        if (indexes.length > 0) gaps += found - cursor;
+        indexes.push(found);
+        cursor = found + 1;
+    }
+    const compactness = token.length / Math.max(token.length, gaps + token.length);
+    const startBonus = indexes[0] === 0 ? 0.18 : 0.08 / (1 + indexes[0]);
+    const lengthPenalty = Math.min(0.2, Math.max(0, target.length - token.length) * 0.003);
+    return { score: Math.max(0, 0.4 + 0.35 * compactness + startBonus - lengthPenalty), indexes };
 }
 
-var cleanup = () => { preparedCache.clear(); preparedSearchCache.clear() }
+function match(search, target) {
+    const query = normalize(search).trim();
+    const value = normalize(target);
+    if (!query || !value) return null;
+    const tokens = query.split(/\s+/).filter(Boolean);
+    const allIndexes = [];
+    let total = 0;
+    for (const token of tokens) {
+        const part = scoreToken(token, value);
+        if (!part) return null;
+        total += part.score;
+        allIndexes.push(...part.indexes);
+    }
+    const indexes = [...new Set(allIndexes)].sort((a, b) => a - b);
+    return { score: Math.max(0, Math.min(1, total / tokens.length)), indexes };
+}
 
+function go(search, targets, options = {}) {
+    const results = [];
+    const threshold = Number(options.threshold ?? 0);
+    const limit = options.all ? Infinity : Number(options.limit ?? Infinity);
+    for (const object of targets ?? []) {
+        const rawTarget = options.key ? readPath(object, options.key) : object;
+        if (rawTarget == null) continue;
+        const target = rawTarget && rawTarget._dexfluxPrepared ? rawTarget.target : String(rawTarget);
+        const result = match(search, target);
+        if (!result || result.score < threshold) continue;
+        results.push({ target, obj: object, score: result.score, indexes: result.indexes });
+    }
+    results.sort((a, b) => b.score - a.score);
+    results.total = results.length;
+    return results.slice(0, Math.max(0, limit));
+}
 
-// Below this point is only internal code
-// Below this point is only internal code
-// Below this point is only internal code
-// Below this point is only internal code
+function single(search, target) {
+    const text = target && target._dexfluxPrepared ? target.target : String(target ?? "");
+    const result = match(search, text);
+    return result ? { target: text, score: result.score, indexes: result.indexes } : null;
+}
 
+function highlight(result, open = "<b>", close = "</b>") {
+    if (!result || !Array.isArray(result.indexes)) return String(result?.target ?? "");
+    const matches = new Set(result.indexes);
+    let output = "";
+    let active = false;
+    for (let i = 0; i < result.target.length; i++) {
+        const selected = matches.has(i);
+        if (selected && !active) output += open;
+        if (!selected && active) output += close;
+        output += result.target[i];
+        active = selected;
+    }
+    if (active) output += close;
+    return output;
+}
 
-class Result {
-    get ['indexes']() { return this._indexes.slice(0, this._indexes.len).sort((a,b)=>a-b) }
-    set ['indexes'](indexes) { return this._indexes = indexes }
-    ['highlight'](open, close) { return highlight(this, open, close) }
-    get ['score']() { return normalizeScore(this._score) }
+function cleanup() {}
