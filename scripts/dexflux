@@ -702,8 +702,111 @@ uninstall_module() {
   info "restore with: ./install.sh restore $(basename -- "$backup")"
 }
 
+detect_module_integration() {
+  local name="$1" candidate linked_real source_real content joined=""
+  local -a paths=()
+
+  INTEGRATION_STATUS=not-detected
+  case "$name" in
+    hyprland-config)
+      for candidate in \
+        "$CONFIG_HOME/hypr/hyprland.lua" \
+        "$CONFIG_HOME/hypr/hyprland.conf" \
+        "$CONFIG_HOME/hypr/hyprland.hl"; do
+        [[ -f "$candidate" && ! -L "$candidate" ]] && paths+=("$candidate")
+      done
+      ;;
+    hyprtools)
+      for candidate in \
+        "$HOME/.local/bin/rofi-search" \
+        "$HOME/.local/bin/brightness-control" \
+        "$HOME/.local/bin/remind" \
+        "$HOME/.local/bin/remind-daemon"; do
+        [[ -e "$candidate" || -L "$candidate" ]] && paths+=("$candidate")
+      done
+      ;;
+    personal-scripts)
+      for candidate in \
+        "$CONFIG_HOME/hypr/scripts" \
+        "$CONFIG_HOME/hypr/UserScripts"; do
+        [[ -d "$candidate" && ! -L "$candidate" ]] && paths+=("$candidate")
+      done
+      ;;
+    quickshell)
+      candidate="$CONFIG_HOME/quickshell/dexflux"
+      if [[ -L "$candidate" ]]; then
+        paths+=("$candidate")
+        linked_real="$(realpath -e -- "$candidate" 2>/dev/null || true)"
+        source_real=""
+        if [[ -d "$MODULE_ROOT/quickshell/quickshell" &&
+          ! -L "$MODULE_ROOT/quickshell/quickshell" ]]; then
+          source_real="$(realpath -e -- "$MODULE_ROOT/quickshell/quickshell" 2>/dev/null || true)"
+        fi
+        if [[ -n "$linked_real" && -n "$source_real" && "$linked_real" == "$source_real" ]]; then
+          INTEGRATION_STATUS=linked
+        else
+          INTEGRATION_STATUS=external
+        fi
+      elif [[ -e "$candidate" ]]; then
+        paths+=("$candidate")
+      fi
+      ;;
+    remind-rofi)
+      candidate="$CONFIG_HOME/rofi/remind.rasi"
+      [[ -f "$candidate" && ! -L "$candidate" ]] && paths+=("$candidate")
+      ;;
+    rofi-config)
+      for candidate in \
+        "$CONFIG_HOME/rofi/config.rasi" \
+        "$CONFIG_HOME/rofi/master-config.rasi" \
+        "$CONFIG_HOME/rofi/colors.rasi"; do
+        [[ -f "$candidate" && ! -L "$candidate" ]] && paths+=("$candidate")
+      done
+      ;;
+    sleep-manager)
+      for candidate in \
+        "$CONFIG_HOME/hypr/scripts/SleepAction.sh" \
+        "$CONFIG_HOME/hypr/UserScripts/SleepAction.sh" \
+        "$HOME/.local/bin/SleepAction.sh"; do
+        [[ -f "$candidate" && ! -L "$candidate" ]] && paths+=("$candidate")
+      done
+      ;;
+    wallpaper-sync)
+      candidate="$STATE_HOME/dexflux/wallpaper/current"
+      [[ -e "$candidate" || -L "$candidate" ]] && paths+=("$candidate")
+      ;;
+    waybar-updates)
+      candidate="$CONFIG_HOME/waybar"
+      if [[ -d "$candidate" && ! -L "$candidate" ]]; then
+        while IFS= read -r -d '' candidate; do
+          [[ -f "$candidate" && ! -L "$candidate" ]] || continue
+          content="$(<"$candidate")"
+          if [[ "$content" == *"waybar-updates.py"* ||
+            "$content" == *"custom/dexflux-updates"* ]]; then
+            paths+=("$candidate")
+          fi
+        done < <(
+          find "$CONFIG_HOME/waybar" -type f \
+            \( -name config -o -name config.json -o -name config.jsonc \) -print0 2>/dev/null
+        )
+      fi
+      ;;
+  esac
+
+  if [[ "$INTEGRATION_STATUS" != linked && "${#paths[@]}" -gt 0 ]]; then
+    INTEGRATION_STATUS=external
+  fi
+
+  for candidate in "${paths[@]}"; do
+    [[ -n "$joined" ]] && joined+=","
+    joined+="$(json_quote "$candidate")"
+  done
+  INTEGRATION_PATHS_JSON="[$joined]"
+  INTEGRATION_PATHS_DISPLAY="${paths[*]}"
+}
+
 doctor() {
-  local command_name name manifest source_valid requirements_ok installed integrity actual
+  local command_name name manifest source_valid requirements_ok installed integrity actual managed_status
   local overall_ok=1
   local -a core_commands=(bash tar sha256sum realpath install mktemp flock stat find head sed)
   local -a checks=() modules=()
@@ -761,25 +864,36 @@ doctor() {
     if module_requirements_ok "$name"; then requirements_ok=true; else requirements_ok=false; fi
     installed=false
     integrity=not-installed
+    managed_status=not-installed
     if [[ -d "$MODULE_ROOT/$name" && ! -L "$MODULE_ROOT/$name" ]]; then
       installed=true
       read_installed_state "$name"
       if [[ "$STATE_STATUS" == valid ]]; then
         actual="$(module_hash "$name" 2>/dev/null || true)"
-        if [[ -n "$actual" && "$actual" == "$STATE_HASH" ]]; then integrity=clean; else integrity=modified; fi
+        if [[ -n "$actual" && "$actual" == "$STATE_HASH" ]]; then
+          integrity=clean
+          managed_status=managed
+        else
+          integrity=modified
+          managed_status=modified
+        fi
       elif [[ "$STATE_STATUS" == invalid ]]; then
         integrity=invalid-state
+        managed_status=invalid-state
       else
         integrity=untracked
+        managed_status=untracked
       fi
     elif [[ -e "$MODULE_ROOT/$name" || -L "$MODULE_ROOT/$name" ]]; then
       integrity=unsafe-path
+      managed_status=unsafe-path
     fi
 
+    detect_module_integration "$name"
     if [[ "$source_valid" != true || ("$installed" == true && ("$requirements_ok" != true || "$integrity" != clean)) ]]; then
       overall_ok=0
     fi
-    modules+=("{\"name\":$(json_quote "$name"),\"source_valid\":$source_valid,\"requirements_ok\":$requirements_ok,\"installed\":$installed,\"integrity\":$(json_quote "$integrity")}")
+    modules+=("{\"name\":$(json_quote "$name"),\"source_valid\":$source_valid,\"requirements_ok\":$requirements_ok,\"installed\":$installed,\"integrity\":$(json_quote "$integrity"),\"managed_status\":$(json_quote "$managed_status"),\"integration_status\":$(json_quote "$INTEGRATION_STATUS"),\"integration_paths\":$INTEGRATION_PATHS_JSON}")
   done
 
   if ((JSON_OUTPUT)); then
@@ -803,7 +917,7 @@ doctor() {
     printf '  [info]    XDG_STATE_HOME:  %s\n' "$STATE_HOME"
     printf '  [info]    XDG_CONFIG_HOME: %s\n' "$CONFIG_HOME"
     printf '  [info]    XDG_CACHE_HOME:  %s\n' "$CACHE_HOME"
-    printf '\nModules\n%-22s %-8s %-12s %s\n' "NAME" "SOURCE" "REQUIRES" "INSTALLED"
+    printf '\nModules\n%-22s %-8s %-12s %-14s %s\n' "NAME" "SOURCE" "REQUIRES" "MANAGED" "INTEGRATION"
     for manifest in "$ROOT"/modules/*/manifest.tsv; do
       [[ -f "$manifest" && ! -L "$manifest" ]] || continue
       name="$(basename -- "$(dirname -- "$manifest")")"
@@ -813,14 +927,26 @@ doctor() {
         read_installed_state "$name"
         if [[ "$STATE_STATUS" == valid ]]; then
           actual="$(module_hash "$name" 2>/dev/null || true)"
-          [[ -n "$actual" && "$actual" == "$STATE_HASH" ]] && integrity=clean || integrity=modified
+          if [[ -n "$actual" && "$actual" == "$STATE_HASH" ]]; then
+            integrity=managed
+          else
+            integrity=modified
+          fi
+        elif [[ "$STATE_STATUS" == invalid ]]; then
+          integrity=invalid-state
         else
           integrity=untracked
         fi
+      elif [[ -e "$MODULE_ROOT/$name" || -L "$MODULE_ROOT/$name" ]]; then
+        integrity=unsafe-path
       else
         integrity=not-installed
       fi
-      printf '%-22s %-8s %-12s %s\n' "$name" "$source_valid" "$requirements_ok" "$integrity"
+      detect_module_integration "$name"
+      printf '%-22s %-8s %-12s %-14s %s\n' "$name" "$source_valid" "$requirements_ok" "$integrity" "$INTEGRATION_STATUS"
+      if [[ -n "$INTEGRATION_PATHS_DISPLAY" ]]; then
+        printf '  [info]    detected path(s): %s\n' "$INTEGRATION_PATHS_DISPLAY"
+      fi
     done
   fi
   ((overall_ok == 1))
