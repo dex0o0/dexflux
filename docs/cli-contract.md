@@ -13,6 +13,14 @@ graphical session.
   configuration, repository manifests, module requirements, and installed
   module integrity.
 - `install --module MODULE [--dry-run]` — install one selected module.
+- `install --all [--dry-run]` — preflight and install every repository module
+  in deterministic name order. All manifests and command requirements are
+  checked before the first change. A real batch holds one installer lock and
+  creates one independently restorable backup per module. If a later module
+  fails during activation, earlier successful modules remain installed and
+  their backups are retained; restore those backups individually if needed.
+  Dry-run validates the complete batch and lists the planned payloads without
+  creating module directories or backups.
 - `uninstall --module MODULE [--force] [--dry-run]` — move an installed
   module into a recoverable backup. Modified or untracked installations
   require explicit `--force`.

@@ -12,6 +12,7 @@ done < <(find . -type f -name '*.sh' -not -path './.git/*' -print0)
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 bash tests/test_sleep_action.sh
 bash tests/test_installer.sh
+bash tests/test_install_all.sh
 bash tests/test_remind_rofi.sh
 bash tests/test_hyprtools.sh
 bash tests/test_wallpaper_sync.sh
