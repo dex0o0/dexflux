@@ -356,5 +356,31 @@ assert quickshell["integration_status"] == "external"
 assert quickshell["integration_paths"] == [sys.argv[2]]
 PY
 
+# Missing optional desktop configuration is a valid, reportable state too.
+mkdir -p "$TEMP/empty-config"
+XDG_CONFIG_HOME="$TEMP/empty-config" bash "$ROOT/install.sh" doctor --json > "$TEMP/doctor-empty.json" || true
+python3 - "$TEMP/doctor-empty.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as stream:
+    report = json.load(stream)
+modules = {module["name"]: module for module in report["modules"]}
+for name in (
+    "hyprland-config",
+    "personal-scripts",
+    "quickshell",
+    "remind-rofi",
+    "rofi-config",
+    "sleep-manager",
+    "waybar-updates",
+):
+    module = modules[name]
+    assert module["integration_status"] == "not-detected", (
+        f"{name}: expected not-detected, got {module['integration_status']}"
+    )
+    assert module["integration_paths"] == []
+PY
+
 echo "installer failure-injection tests passed"
 echo "installer integration tests passed"
