@@ -23,10 +23,13 @@ jobs:
       image: archlinux:base
     steps:
       - name: Install test dependencies and Git
-        run: pacman -Syu --noconfirm --needed git python coreutils findutils util-linux binutils
+        run: pacman -Syu --noconfirm --needed git python coreutils findutils util-linux binutils shadow
       - uses: actions/checkout@v4
-      - name: Run test suite on Arch Linux
-        run: bash tests/run.sh
+      - name: Run test suite on Arch Linux as an unprivileged user
+        run: |
+          useradd --create-home --uid 1001 dexflux-test
+          chown -R dexflux-test:dexflux-test "$GITHUB_WORKSPACE"
+          su dexflux-test -s /bin/bash -c "cd \"$GITHUB_WORKSPACE\" && bash tests/run.sh"
 
   quality:
     runs-on: ubuntu-latest
