@@ -1,6 +1,6 @@
 # DexFlux — Roadmap & TODO
 
-> Last updated: 2026-12-24  
+> Last updated: 2026-12-25  
 > Project direction: **CLI-first**, modular, user-local tools for an existing Arch Linux + Hyprland desktop.
 
 This file is the development roadmap and source of truth for planned work. Each implementation should be delivered in a focused branch and pull request. Do not merge a PR or apply changes to a user's desktop configuration without explicit approval.
@@ -24,7 +24,7 @@ DexFlux is an enhancement layer, not a distribution installer or a replacement f
 
 - [x] **Core hardening — first milestone merged.** PR [#3](https://github.com/dex0o0/dexflux/pull/3) hardened manifest validation, made the manifest an explicit install allowlist, rejected unsafe paths and modes, validated backup metadata, and improved restore rollback behavior.
 - [x] **Wallpaper Sync — merged.** PR [#2](https://github.com/dex0o0/dexflux/pull/2) added version-independent Awww cache discovery and a stable wallpaper path. Real-cache and multi-monitor validation remains a follow-up.
-- [x] Import the current personal script collection as an opt-in module without changing live keybinds or dotfiles. PR for this migration is under review.
+- [x] Import the current personal script collection as an opt-in module without changing live keybinds or dotfiles. PR [#5](https://github.com/dex0o0/dexflux/pull/5) is merged.
 - [ ] Complete the remaining Core Foundation items below; the first hardening PR does not mean the whole phase is finished.
 
 ---
@@ -191,7 +191,7 @@ Tasks:
 ## Development workflow
 
 - Work in a focused branch for each feature or coherent change set.
-- Open a pull request for every change; do not push feature work directly to `main`.
+- Open a pull request for every change; do not push feature work directly to `master`.
 - Keep PRs small enough to review and test independently.
 - Run the relevant local tests and CI before requesting review.
 - Do not merge PRs or apply desktop/system changes without explicit user approval.
