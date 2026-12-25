@@ -41,9 +41,39 @@ fields. The doctor response has `ok`, `checks`, and `modules` fields.
 
 The doctor check records contain a check `name`, boolean `ok`, and
 supporting `path` or `detail` fields when applicable. Each module record
-contains `name`, `source_valid`, `requirements_ok`, `installed`, and
-`integrity`. The `integrity` state is one of `not-installed`, `clean`,
-`modified`, `untracked`, `invalid-state`, or `unsafe-path`.
+contains:
+
+- `name`, `source_valid`, and `requirements_ok`.
+- `installed` — whether a non-symlink module directory exists in
+  DexFlux's managed module root. It does not mean that the package is healthy.
+- `integrity` — the existing integrity value: `not-installed`, `clean`,
+  `modified`, `untracked`, `invalid-state`, or `unsafe-path`.
+- `managed_status` — `managed` when the installed directory matches its
+  recorded SHA-256 state; otherwise one of `not-installed`, `modified`,
+  `untracked`, `invalid-state`, or `unsafe-path`.
+- `integration_status` — `linked`, `external`, or `not-detected`.
+  `linked` is currently reserved for the Quickshell named-config symlink
+  when it resolves to the expected DexFlux-managed payload. `external`
+  means one or more recognized integration artifacts exist outside the
+  managed module directory.
+- `integration_paths` — the paths that caused an `external` or `linked`
+  result; an empty array means no supported artifact was detected.
+
+Integration detection is deliberately narrow and read-only. It checks
+Hyprland entrypoint files, selected HyprTools binaries in `~/.local/bin`,
+the conventional Hyprland scripts directories, the Quickshell
+`quickshell/dexflux` path, the Rofi reminder theme and selected Rofi config
+files, `SleepAction.sh` in its documented user locations, the Wallpaper Sync
+state symlink, and Waybar config files containing `waybar-updates.py` or
+`custom/dexflux-updates`. These are evidence of related files or links, not
+proof that the complete module is installed, active, or behaving correctly.
+Unknown layouts and custom paths may remain `not-detected`.
+
+The human-readable table calls the DexFlux package column `MANAGED` and
+shows the separate `INTEGRATION` status. Detected paths are printed beneath
+their module. These informational statuses do not change `doctor.ok`;
+required source, dependency, and managed-install integrity checks retain
+their existing exit-code behavior.
 
 Consumers should reject unknown schema versions and ignore fields they do
 not use. The JSON schema may be extended additively within v1; breaking
