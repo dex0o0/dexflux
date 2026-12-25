@@ -714,7 +714,7 @@ detect_module_integration() {
         "$CONFIG_HOME/hypr/hyprland.conf" \
         "$CONFIG_HOME/hypr/hyprland.hl"; do
         [[ -f "$candidate" || -L "$candidate" ]] && paths+=("$candidate")
-      done
+      done || true
       ;;
     hyprtools)
       for candidate in \
@@ -723,14 +723,14 @@ detect_module_integration() {
         "$HOME/.local/bin/remind" \
         "$HOME/.local/bin/remind-daemon"; do
         [[ -e "$candidate" || -L "$candidate" ]] && paths+=("$candidate")
-      done
+      done || true
       ;;
     personal-scripts)
       for candidate in \
         "$CONFIG_HOME/hypr/scripts" \
         "$CONFIG_HOME/hypr/UserScripts"; do
         [[ -d "$candidate" || -L "$candidate" ]] && paths+=("$candidate")
-      done
+      done || true
       ;;
     quickshell)
       candidate="$CONFIG_HOME/quickshell/dexflux"
@@ -767,7 +767,7 @@ detect_module_integration() {
         "$CONFIG_HOME/rofi/master-config.rasi" \
         "$CONFIG_HOME/rofi/colors.rasi"; do
         [[ -f "$candidate" || -L "$candidate" ]] && paths+=("$candidate")
-      done
+      done || true
       ;;
     sleep-manager)
       for candidate in \
@@ -775,7 +775,7 @@ detect_module_integration() {
         "$CONFIG_HOME/hypr/UserScripts/SleepAction.sh" \
         "$HOME/.local/bin/SleepAction.sh"; do
         [[ -f "$candidate" || -L "$candidate" ]] && paths+=("$candidate")
-      done
+      done || true
       ;;
     wallpaper-sync)
       candidate="$STATE_HOME/dexflux/wallpaper/current"
@@ -792,7 +792,7 @@ detect_module_integration() {
           "$content" == *"custom/dexflux-updates"* ]]; then
           paths+=("$candidate")
         fi
-      done
+      done || true
       ;;
   esac
 
