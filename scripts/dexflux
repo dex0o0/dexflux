@@ -794,7 +794,7 @@ detect_module_integration() {
         fi
       done || true
       ;;
-  esac
+  esac || true
 
   if [[ "$INTEGRATION_STATUS" != linked && "${#paths[@]}" -gt 0 ]]; then
     INTEGRATION_STATUS=external
