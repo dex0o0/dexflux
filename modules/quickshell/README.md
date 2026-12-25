@@ -12,6 +12,7 @@ existing default Quickshell configuration.
 ./install.sh install --module quickshell --dry-run
 ./install.sh install --module quickshell
 
+~/.local/share/dexflux/modules/quickshell/quickshell.sh doctor
 ~/.local/share/dexflux/modules/quickshell/quickshell.sh link --dry-run
 ~/.local/share/dexflux/modules/quickshell/quickshell.sh link
 ~/.local/share/dexflux/modules/quickshell/quickshell.sh launch
@@ -43,8 +44,15 @@ cache data. Use `status` to inspect the link without changing anything.
 
 - Overview panel and application search are loaded by `shell.qml`.
 - The spectrum visualizer registers the Quickshell IPC target `spectrum` and a
-  `toggle()` function. The existing Hyprland shortcut can call it with
-  `qs ipc call spectrum toggle`; DexFlux does not install or change keybinds.
+  `toggle()` function. Use
+  `~/.local/share/dexflux/modules/quickshell/quickshell.sh ipc spectrum toggle`
+  to target the named DexFlux instance explicitly instead of whichever default
+  Quickshell config happens to be active.
+- When the optional `hyprland-config` module is used, its Lua config registers
+  `SUPER + A` and `SUPER + SHIFT + V` only when the DexFlux Quickshell link
+  exists. Both shortcuts call the scoped IPC helper; they never target the
+  legacy default Quickshell configuration.
+
 - The visualizer is instantiated per display. Each instance reads a palette
   named for its own monitor, so displays can use different wallpaper colors.
 - A small background refresh process checks the read-only Awww provider every
@@ -53,9 +61,9 @@ cache data. Use `status` to inspect the link without changing anything.
   Quickshell.
 - If Wallust is unavailable, a wallpaper is missing, or extraction fails, the
   visualizer uses its built-in fallback colors.
-- Existing overview shortcuts are registered as Quickshell global shortcuts.
+- Additional overview actions are registered as Quickshell global shortcuts.
   Bind them through the user's existing Hyprland configuration if they are to
-  be used. No keybinds are installed automatically.
+  be used. The Quickshell module does not edit Hyprland configuration itself.
 - Wallpaper search actions call the existing
   `$XDG_CONFIG_HOME/hypr/UserScripts/WallpaperSelect.sh` using argument arrays.
   Those actions remain optional and do not ship or replace that script.
@@ -63,14 +71,20 @@ cache data. Use `status` to inspect the link without changing anything.
 ## Dependencies
 
 Required by the included shell configuration: Quickshell (`qs`), Hyprland
-(`hyprctl`), `jq`, and `cava`. The CAVA configuration is bundled at
-`modules/spectrum/cava.conf`; it does not depend on a personal CAVA config file.
-Per-monitor wallpaper colors additionally use the optional `wallust` command
-from the `wallpaper-sync` module; it is not installed automatically.
+(`hyprctl`), `jq`, `cava`, and the `Qt5Compat.GraphicalEffects` QML
+module. On Arch Linux, the QML module is provided by `qt6-5compat`. The CAVA
+configuration is bundled at `modules/spectrum/cava.conf`; it does not depend
+on a personal CAVA config file.
+
+Run `~/.local/share/dexflux/modules/quickshell/quickshell.sh doctor` to check
+the required commands and QML import, then see which optional feature
+dependencies are available. The command reports missing dependencies but does
+not install packages or change the system.
 
 Optional integrations used only when their features are invoked:
 
-- `cliphist` and `wl-clipboard` for clipboard search and image previews;
+- `cliphist` and `wl-clipboard` (`wl-paste` and `wl-copy`) for clipboard
+  history, image previews, emoji insertion, and copying calculation results;
 - a compact built-in emoji catalog for emoji search (no external package required);
 - `qalc` for calculator results;
 - `foot` as the default terminal and `zsh` as its command shell (change
@@ -80,9 +94,13 @@ Optional integrations used only when their features are invoked:
 - `WallpaperSelect.sh` in the existing Hyprland UserScripts path for the
   `img`, `dark`, `light`, and `accentcolor` search actions.
 
-The `Qt5Compat.GraphicalEffects` QML import also requires the Qt 6 5-compat
-module supplied by Arch's `qt6-5compat` package. DexFlux does not install
-packages automatically.
+Optional integrations are deliberately non-blocking: emoji search uses a
+built-in catalog; calculator results require `qalc`; package lookup requires
+`pacman` and the configured terminal/shell; wallpaper colors use the installed
+`wallpaper-sync` helper plus `python3` and `wallust`; notifications require
+`notify-send`; and wallpaper actions require the user's existing
+`WallpaperSelect.sh`. Missing optional tools disable only their associated
+feature.
 
 `HyprlandKeybinds.qml` is retained as an optional integration but disabled by
 default. It requires a compatible user-provided keybind parser and paths;
@@ -116,9 +134,11 @@ Clipboard image previews are cached under
 - The helper never overwrites an existing config path and removes only the
   exact symlink that resolves to this module's source directory.
 - Unlinking leaves user settings, generated palettes, and caches untouched.
-- No systemd services, Hyprland binds, startup entries, themes, or other user
-  configuration are installed automatically.
-- No command-line dependencies are automatically installed.
+- The Quickshell module itself does not alter systemd services, Hyprland binds,
+  startup entries, themes, or other user configuration. The separate opt-in
+  `hyprland-config` module provides guarded startup and the two scoped
+  Quickshell shortcuts described above.
+- No command-line dependencies or system packages are automatically installed.
 
 ## Third-party code
 
