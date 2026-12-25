@@ -57,7 +57,15 @@ class DexFluxCliTests(unittest.TestCase):
 
     def test_check_json_is_a_single_machine_readable_document(self):
         with tempfile.TemporaryDirectory(prefix="dexflux-check-") as temporary:
-            env = self.make_environment(Path(temporary))
+            home = Path(temporary)
+            env = self.make_environment(home)
+            bin_dir = home / "bin"
+            bin_dir.mkdir()
+            for command in ("busctl", "systemctl"):
+                stub = bin_dir / command
+                stub.write_text("#!/usr/bin/env sh\\nexit 0\\n", encoding="utf-8")
+                stub.chmod(0o755)
+            env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
             result = self.run_cli(env, "check", "sleep-manager", "--json")
             self.assertEqual(result.returncode, 0, result.stderr)
             report = json.loads(result.stdout)
