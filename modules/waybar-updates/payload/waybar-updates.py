@@ -25,7 +25,9 @@ def classify_result(returncode: int, stdout: str, stderr: str) -> dict[str, str]
     packages = [line.strip() for line in stdout.splitlines() if line.strip()]
     hint = "\nLeft click: open your updater · Right click: refresh status"
     if returncode == 2:
-        return payload("✓", "Official repository packages are up to date." + hint, "updated")
+        return payload(
+            "✓", "Official repository packages are up to date." + hint, "updated"
+        )
     if returncode != 0:
         detail = stderr.strip() or f"checkupdates exited with status {returncode}"
         return payload("!", "Update check failed: " + detail[:400] + hint, "error")
@@ -41,7 +43,9 @@ def classify_result(returncode: int, stdout: str, stderr: str) -> dict[str, str]
 def query_status() -> dict[str, str]:
     executable = shutil.which("checkupdates")
     if executable is None:
-        return payload("?", "Install pacman-contrib to enable checkupdates.", "unavailable")
+        return payload(
+            "?", "Install pacman-contrib to enable checkupdates.", "unavailable"
+        )
 
     try:
         result = subprocess.run(
