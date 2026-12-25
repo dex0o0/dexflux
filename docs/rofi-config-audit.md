@@ -13,30 +13,36 @@ Source: user-uploaded `rofi_conf.tar.gz`.
   absolute path, and no included theme referenced it.
 - Excluded `tamrin.css`: it is a three-line generic CSS test file, not a Rofi
   Rasi theme, and no included file references it.
-- No Rasi styling or menu behavior was intentionally changed.
+- Automatic Wallust palette generation is deferred for the later wallpaper
+  and visualizer work; the supplied palette remains a static snapshot.
 
-## Findings retained for later cleanup
+## Review fixes in the follow-up
 
-1. `config-brightness.rasi` contains two near-complete copies of the same
-   theme. The later block changes the window width from 440px to 480px and
-   changes some spacing/padding values. Both copies are retained as supplied.
-2. `config-rofi-Beats-menu.rasi` and `config-wallpaper-effect.rasi` use
-   `colums` instead of `columns` in their `listview` blocks. This is likely
-   an ineffective/unknown property; the existing behavior is preserved.
-3. `config-calc.rasi` spells `background-color` as `backgrund-color` in
-   two places. The intended background styling may therefore not take effect.
-4. `config-wallpaper.rasi` repeats the same `horizontal-align` declaration
-   and repeats `padding` in its `element` block.
-5. `0-shared-fonts.rasi` and `colors.rasi` are included as reusable fragments
-   but are not imported by the supplied main configuration.
-6. The Wallust palette is a dated static snapshot. It can become visually
-   inconsistent with later wallpapers until regenerated or replaced.
+1. `config-brightness.rasi`: removed the first duplicate theme block and
+   retained the later 480px version with its wider spacing and padding.
+2. `config-rofi-Beats-menu.rasi` and `config-wallpaper-effect.rasi`:
+   corrected `colums` to `columns`.
+3. `config-calc.rasi`: replaced the broken color declarations and old layout
+   with a graphite/amber calculator theme. It keeps the `message` widget
+   visible for `rofi-calc` results and includes the history list.
+4. `config-wallpaper.rasi`: removed repeated declarations while preserving
+   the existing values and layout.
+
+## Findings intentionally left for later
+
+- `0-shared-fonts.rasi` and `colors.rasi` remain reusable fragments that are
+  not imported by the supplied main configuration.
+- `wallust/colors-rofi.rasi` remains a static snapshot. Regeneration is
+  postponed until the wallpaper/visualizer palette integration is designed.
+- The calculator theme is optional and expects the separately installed
+  `rofi-calc` plugin and Qalculate's `qalc` engine.
 
 ## Validation
 
 - The module test checks the exact 24-file manifest, relative import/theme
-  resolution, and absence of the original absolute import prefix.
-- The execution environment used for this migration does not have the `rofi`
-  executable, so no real Rofi parser/runtime check was possible here.
-- GitHub Actions can run the optional Rofi parse step only when Rofi is present
-  on the runner; otherwise it reports that parser validation was skipped.
+  resolution, and the specific regressions addressed in this follow-up.
+- The CI script runs Rofi's `-dump-theme` parser checks when a real Rofi
+  executable is installed on the runner. When it is absent, those parser
+  checks are explicitly skipped.
+- A real desktop smoke test is still needed to verify calculator result
+  rendering and wallpaper thumbnail appearance in the user's Rofi build.
