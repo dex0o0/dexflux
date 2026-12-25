@@ -212,7 +212,7 @@ Tasks:
 
 ## Phase 6 — Integration, Documentation & Stable Release
 
-- [x] Port the active personal script collection into an opt-in module; keep backup files, ELF binaries, live keybinds, and private configuration out of the migration.
+- [x] Port the personal helper collection as an opt-in module; keep backup copies, live keybinds, and private configuration out. The supplied `brightness-control` and `rofi-search` ELF compatibility helpers are retained there; reproducible builds are also available through the separate pinned-source `hyprtools` module.
 - [x] Package the supplied Quickshell overview/search and CAVA spectrum as an opt-in named configuration. Per-monitor palettes remain a Phase 2 follow-up.
 - [x] Package the supplied Rofi theme collection as an opt-in `rofi-config` module, then fix the duplicated brightness theme, column typos, wallpaper declarations, and redesign the calculator theme (PRs #10 and #11). Optional interactive Rofi front-ends remain separate follow-up work; keep the CLI usable without Rofi.
 - [x] Add the read-only official repository update-status helper for Waybar (`waybar-updates`).
