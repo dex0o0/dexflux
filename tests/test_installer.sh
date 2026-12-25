@@ -34,6 +34,9 @@ export DEXFLUX_FAIL_MARKER="$TEMP/fault-injector-fired"
 cat > "$TEMP/bin/mv" <<'MV_WRAPPER'
 #!/usr/bin/env bash
 set -euo pipefail
+if [[ "${1:-}" == -- ]]; then
+  shift
+fi
 should_fail=0
 case "${DEXFLUX_FAIL_MV:-}" in
   activate-stage)
