@@ -2,9 +2,19 @@
 set -Eeuo pipefail
 
 ROOT="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
-MODULE_ROOT="$HOME/.local/share/dexflux/modules"
-STATE_ROOT="$HOME/.local/state/dexflux"
+JSON_OUTPUT=0
+DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+for value in "$DATA_HOME" "$STATE_HOME" "$CONFIG_HOME" "$CACHE_HOME"; do
+  [[ "$value" == /* ]] || { printf "dexflux: error: XDG directories must be absolute paths\\n" >&2; exit 1; }
+done
+MODULE_ROOT="$DATA_HOME/dexflux/modules"
+STATE_ROOT="$STATE_HOME/dexflux"
 BACKUP_ROOT="$STATE_ROOT/backups"
+INSTALLED_ROOT="$STATE_ROOT/installed"
+LOCK_FILE="$STATE_ROOT/installer.lock"
 
 usage() {
   cat <<'USAGE'
@@ -25,24 +35,45 @@ die() { printf 'dexflux: error: %s\n' "$*" >&2; exit 1; }
 info() { printf 'dexflux: %s\n' "$*"; }
 warn() { printf 'dexflux: warning: %s\n' "$*" >&2; }
 
-ensure_storage_paths() {
-  local home_real module_real backup_real candidate
-  home_real="$(realpath -e -- "$HOME")" || die "could not resolve HOME"
-
-  for candidate in \
-    "$HOME/.local" "$HOME/.local/share" "$HOME/.local/share/dexflux" \
-    "$HOME/.local/state" "$HOME/.local/state/dexflux"; do
-    [[ ! -L "$candidate" ]] || die "refusing symlinked storage path: $candidate"
+safe_mkdir_tree() {
+  local path="${1%/}" current="/" part
+  local -a segments=()
+  [[ "$path" == /* && "$path" != "/" ]] || die "invalid storage directory: $path"
+  IFS='/' read -r -a segments <<< "${path#/}"
+  for part in "${segments[@]}"; do
+    [[ -n "$part" ]] || continue
+    [[ "$part" != "." && "$part" != ".." ]] || die "unsafe storage path component: $part"
+    current="${current%/}/$part"
+    [[ ! -L "$current" ]] || die "refusing symlinked storage path: $current"
+    if [[ -e "$current" ]]; then
+      [[ -d "$current" ]] || die "storage path is not a directory: $current"
+    else
+      mkdir -m 700 -- "$current" || die "could not create storage directory: $current"
+    fi
   done
+}
 
-  mkdir -p -- "$MODULE_ROOT" "$BACKUP_ROOT"
-  module_real="$(realpath -e -- "$MODULE_ROOT")" || die "could not resolve module directory"
-  backup_real="$(realpath -e -- "$BACKUP_ROOT")" || die "could not resolve backup directory"
+ensure_storage_paths() {
+  safe_mkdir_tree "$MODULE_ROOT"
+  safe_mkdir_tree "$BACKUP_ROOT"
+  safe_mkdir_tree "$INSTALLED_ROOT"
+  [[ -O "$MODULE_ROOT" && -O "$BACKUP_ROOT" && -O "$INSTALLED_ROOT" ]] ||
+    die "DexFlux storage directories must be owned by the current user"
 
-  [[ "$module_real" == "$home_real/.local/share/dexflux/modules" ]] ||
-    die "module directory resolves outside the expected user-local path"
-  [[ "$backup_real" == "$home_real/.local/state/dexflux/backups" ]] ||
-    die "backup directory resolves outside the expected user-local path"
+  local module_device backup_device
+  module_device="$(stat -c '%d' -- "$MODULE_ROOT")" || die "could not inspect module filesystem"
+  backup_device="$(stat -c '%d' -- "$BACKUP_ROOT")" || die "could not inspect backup filesystem"
+  [[ "$module_device" == "$backup_device" ]] ||
+    die "module and backup directories are on different filesystems; atomic backup/restore requires XDG_DATA_HOME and XDG_STATE_HOME on the same filesystem"
+}
+
+acquire_lock() {
+  command -v flock >/dev/null 2>&1 || die "flock is required (provided by util-linux)"
+  ensure_storage_paths
+  [[ ! -L "$LOCK_FILE" ]] || die "refusing symlinked installer lock"
+  umask 077
+  exec 9>>"$LOCK_FILE" || die "could not open installer lock"
+  flock -n 9 || die "another DexFlux install/restore/uninstall operation is running"
 }
 
 valid_module() {
@@ -209,7 +240,7 @@ install_module() {
   fi
 
   (( EUID != 0 )) || die "refusing to install as root; run this from your desktop user"
-  ensure_storage_paths
+  acquire_lock
 
   [[ ! -L "$MODULE_ROOT" && ! -L "$destination" ]] ||
     die "refusing to install through a symlink"
@@ -271,7 +302,7 @@ restore_backup() {
   local -a manifest_lines=()
 
   (( EUID != 0 )) || die "refusing to restore as root; run this from your desktop user"
-  ensure_storage_paths
+  acquire_lock
   [[ -d "$BACKUP_ROOT" && ! -L "$BACKUP_ROOT" ]] || die "no DexFlux backups exist"
 
   if [[ "$backup_id" == latest ]]; then
