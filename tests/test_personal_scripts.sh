@@ -50,8 +50,8 @@ if actual_files != set(entries):
     unlisted = sorted(set(entries) - actual_files)
     raise SystemExit(f"payload/manifest mismatch; unlisted={missing}, missing={unlisted}")
 
-if len(entries) != 78:
-    raise SystemExit(f"expected 78 manifest entries (76 scripts + 2 licenses), got {len(entries)}")
+if len(entries) != 81:
+    raise SystemExit(f"expected 81 manifest entries (77 scripts + 2 binaries + 2 licenses), got {len(entries)}")
 
 manual = [name for name in entries if name.startswith("manual-only/")]
 if len(manual) != 9:
@@ -61,6 +61,13 @@ if any(entries[name] != 0o644 for name in manual):
 
 weather = payload / "UserScripts/Weather.py"
 compile(weather.read_text(), str(weather), "exec")
+touchpad = payload / "scripts/TouchPad.py"
+compile(touchpad.read_text(), str(touchpad), "exec")
+
+for relative in ("scripts/brightness-control", "scripts/rofi-search"):
+    binary = payload / relative
+    if binary.read_bytes()[:4] != b"\\x7fELF":
+        raise SystemExit(f"expected an ELF executable: {relative}")
 
 for relative in ("UserScripts/SyncBlog.sh", "UserScripts/notes-ai"):
     text = (payload / relative).read_text()

@@ -4,10 +4,11 @@ This optional module ports the active executable helpers from the private
 `dex0o0/my_hyprflux` configuration at source commit
 `8090be4360433b354a6aa4746bb311fdc4d77c8b`.
 
-It contains **76 scripts** from `scripts/`, `UserScripts/`, one Hyprlock
-metadata helper, and the initial-boot helper. It does not copy Hyprland
-configuration, keybinds, themes, fonts, profile images, generated wallpaper
-data, backup files, or prebuilt binaries.
+It contains **77 scripts** from `scripts/`, `UserScripts/`, one Hyprlock
+metadata helper, and the initial-boot helper. It also includes two prebuilt
+ELF helpers from the private source repository: `scripts/brightness-control`
+and `scripts/rofi-search`. These binaries are copied as-is; their source code
+is not included and they are not rebuilt by DexFlux.
 
 ## Install
 
@@ -37,9 +38,12 @@ continue to work as before; this module is an independently managed copy.
   network-radio, theme, power, clipboard, or wallpaper state.
 - Optional dependencies are intentionally not a single hard requirement:
   each script has different requirements. Common tools include Hyprland
-  (`hyprctl`), Rofi, jq, Waybar, SwayNC, wlogout, cliphist, wl-clipboard,
-  playerctl, brightnessctl, grim/slurp, ImageMagick, Awww, Wallust, tuned,
-  tmuxifier, rclone, and Git. Missing programs are not installed automatically.
+  (`hyprctl`), Python 3, Rofi, jq, Waybar, SwayNC, wlogout, cliphist,
+  wl-clipboard, playerctl, brightnessctl, grim/slurp, ImageMagick, Awww,
+  Wallust, tuned, tmuxifier, rclone, and Git. Missing programs are not
+  installed automatically. Touchpad toggling queries Hyprland's live device
+  list; set `HYPRFLUX_TOUCHPAD` to an exact device name only when automatic
+  matching is insufficient.
 - `manual-only/` contains scripts that are platform-specific, perform system
   maintenance, update a different dotfiles project, depend on a device path,
   or are superseded by an existing DexFlux module. They are installed
@@ -71,8 +75,9 @@ continue to work as before; this module is an independently managed copy.
 
 ## Contents
 
-- `scripts/`: desktop, Hyprland, Rofi, Waybar, audio, monitor, session, and
-  wallpaper helpers.
+- `scripts/`: desktop, Hyprland, Rofi, Waybar, audio, monitor, session,
+  wallpaper, and touchpad helpers. The brightness and Rofi search helpers are
+  prebuilt ELF executables copied from the private source repository.
 - `UserScripts/`: personal productivity, Git, Obsidian, media, weather,
   wallpaper, power-profile, network-test, and synchronization helpers.
 - `hyprlock/Scripts/songdetail.sh`: small player metadata helper.

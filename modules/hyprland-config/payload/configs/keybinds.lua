@@ -59,7 +59,23 @@ hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(scriptsDir .. "/Volume.sh --inc"
 hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(scriptsDir .. "/Volume.sh --dec"), { locked = true, repeating = true }) -- volume down
 hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd(scriptsDir .. "/Volume.sh --toggle-mic"), { locked = true }) -- mic mute
 hl.bind("XF86AudioMute", hl.dsp.exec_cmd(scriptsDir .. "/Volume.sh --toggle"), { locked = true }) -- mute
-hl.bind("XF86Sleep", hl.dsp.exec_cmd("systemctl suspend"), { locked = true }) -- sleep button
+-- Use DexFlux sleep-manager when installed; keep the previous suspend behavior otherwise.
+local dataHome = os.getenv("XDG_DATA_HOME") or (Home .. "/.local/share")
+local sleepAction = dataHome .. "/dexflux/modules/sleep-manager/SleepAction.sh"
+local sleepActionFile = io.open(sleepAction, "r")
+if sleepActionFile then
+    sleepActionFile:close()
+    local sleepActionCommand = string.format("%q", sleepAction)
+    hl.bind("XF86Sleep", hl.dsp.exec_cmd(sleepActionCommand .. " sleep"), {
+        locked = true,
+        description = "Sleep (Suspend, Hibernate fallback)",
+    })
+    hl.bind(mainMod .. " + CTRL + SHIFT + H", hl.dsp.exec_cmd(sleepActionCommand .. " hibernate"), {
+        description = "Hibernate (requires configured resume)",
+    })
+else
+    hl.bind("XF86Sleep", hl.dsp.exec_cmd("systemctl suspend"), { locked = true, description = "Suspend" })
+end
 hl.bind("XF86Rfkill", hl.dsp.exec_cmd(scriptsDir .. "/AirplaneMode.sh"), { locked = true }) -- Airplane mode
 
 -- media controls using keyboards

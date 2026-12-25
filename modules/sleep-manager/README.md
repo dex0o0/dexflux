@@ -29,9 +29,13 @@ No Hyprland or wlogout file is edited by the installer. Review your own
 configuration before adding a keybind. For a Lua-based Hyprland config:
 
 ~~~lua
-local sleep_action = os.getenv("HOME") ..
-  "/.local/share/dexflux/modules/sleep-manager/SleepAction.sh"
-hl.bind("XF86Sleep", hl.dsp.exec_cmd(sleep_action .. " sleep"), { locked = true })
+local data_home = os.getenv("XDG_DATA_HOME") or (os.getenv("HOME") .. "/.local/share")
+local sleep_action = data_home .. "/dexflux/modules/sleep-manager/SleepAction.sh"
+local quoted = string.format("%q", sleep_action)
+hl.bind("XF86Sleep", hl.dsp.exec_cmd(quoted .. " sleep"), { locked = true })
+hl.bind("SUPER + CTRL + SHIFT + H", hl.dsp.exec_cmd(quoted .. " hibernate"), {
+  description = "Hibernate (requires configured resume)",
+})
 ~~~
 
 These are examples, not replacements for your current keybinds or power menu.

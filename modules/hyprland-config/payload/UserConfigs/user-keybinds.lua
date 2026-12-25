@@ -38,7 +38,6 @@ hl.bind(
 )
 hl.bind(mainMod .. " + S", hl.dsp.exec_cmd(scriptsDir .. "/rofi-search"), { description = "Rofi Search" })
 hl.bind(mainMod .. " + X", hl.dsp.exec_cmd("vesktop"), { description = "Vesktop (Discord)" })
-hl.bind(mainMod .. " + T", hl.dsp.exec_cmd("(64gram-desktop|telegram-desktop)"), { description = "Telegram" })
 hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("fdm"), { description = "Free Download Manager" })
 hl.bind(
 	mainMod .. " + E",
@@ -82,7 +81,7 @@ hl.bind(
 	hl.dsp.exec_cmd(UserScripts .. "/SyncDotfiles.sh"),
 	{ description = "Sync dotfiles" }
 )
-hl.bind(mainMod .. " + SHIFT + B", hl.dsp.exec_cmd(scriptsDir .. "/brightness-control"), { description = "Sync blog" })
+hl.bind(mainMod .. " + SHIFT + B", hl.dsp.exec_cmd(scriptsDir .. "/brightness-control"), { description = "Brightness Control" })
 hl.bind(
 	mainMod .. " + SHIFT + L",
 	hl.dsp.exec_cmd(scriptsDir .. "/ChangeLayout.sh"),
@@ -152,7 +151,7 @@ hl.bind(
 	hl.dsp.exec_cmd(UserScripts .. "/RofiBeats.sh"),
 	{ description = "Online music via rofi" }
 )
--- NOTE: the original config bound BOTH of these to SUPER + SHIFT + W (both fire, in order)
+-- Wallpaper selection and wallpaper effects use separate shortcuts.
 hl.bind(
 	mainMod .. " + SHIFT + W",
 	hl.dsp.exec_cmd(UserScripts .. "/WallpaperSelect.sh"),
