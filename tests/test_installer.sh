@@ -344,6 +344,23 @@ assert modules["hyprland-config"]["installed"] is False
 assert modules["quickshell"]["managed_status"] == "managed"
 PY
 
+# Existing default Quickshell files are detected as external without the
+# DexFlux named-config symlink.
+rm "$CONFIG_ROOT/quickshell/dexflux"
+bash "$ROOT/scripts/dexflux" doctor --json > "$TEMP/doctor.json" || true
+python3 - "$TEMP/doctor.json" "$CONFIG_ROOT/quickshell" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as stream:
+    report = json.load(stream)
+quickshell = next(module for module in report["modules"] if module["name"] == "quickshell")
+assert quickshell["integration_status"] == "external"
+assert sys.argv[2] in quickshell["integration_paths"]
+assert any(path.endswith("/shell.qml") for path in quickshell["integration_paths"])
+PY
+ln -s "$HOME/.local/share/dexflux/modules/quickshell/quickshell" "$CONFIG_ROOT/quickshell/dexflux"
+
 # A Quickshell symlink to any other location is external, not DexFlux-linked.
 rm "$CONFIG_ROOT/quickshell/dexflux"
 mkdir -p "$TEMP/other-quickshell"
