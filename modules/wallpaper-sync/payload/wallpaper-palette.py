@@ -158,7 +158,7 @@ def main() -> int:
 
     try:
         result = subprocess.run(
-            [str(PROVIDER), "--pretty"],
+            ["bash", str(PROVIDER), "--pretty"],
             check=True,
             capture_output=True,
             text=True,
