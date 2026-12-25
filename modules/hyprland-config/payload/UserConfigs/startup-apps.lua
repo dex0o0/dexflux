@@ -11,6 +11,35 @@ local Home = os.getenv("HOME")
 local scriptsDir = Home .. "/.config/hypr/scripts"
 local UserScripts = Home .. "/.config/hypr/UserScripts"
 
+local configHome = os.getenv("XDG_CONFIG_HOME")
+if not configHome or configHome == "" or configHome:sub(1, 1) ~= "/" then
+    configHome = Home .. "/.config"
+end
+
+local dataHome = os.getenv("XDG_DATA_HOME")
+if not dataHome or dataHome == "" or dataHome:sub(1, 1) ~= "/" then
+    dataHome = Home .. "/.local/share"
+end
+
+local quickshellLauncher = dataHome .. "/dexflux/modules/quickshell/quickshell.sh"
+local quickshellShell = configHome .. "/quickshell/dexflux/shell.qml"
+
+local function startQuickshell()
+    local launcherFile = io.open(quickshellLauncher, "r")
+    local shellFile = io.open(quickshellShell, "r")
+
+    if launcherFile and shellFile then
+        launcherFile:close()
+        shellFile:close()
+        hl.exec_cmd(string.format("%q launch", quickshellLauncher))
+    else
+        if launcherFile then launcherFile:close() end
+        if shellFile then shellFile:close() end
+        -- Preserve compatibility with a user's separate default Quickshell config.
+        hl.exec_cmd("qs")
+    end
+end
+
 local wallDIR = Home .. "/Pictures/wallpapers"
 local lock = scriptsDir .. "/LockScreen.sh"
 local AwwwRandom = UserScripts .. "/WallpaperAutoChange.sh"
@@ -38,7 +67,7 @@ hl.on("hyprland.start", function()
     -- hl.exec_cmd("blueman-applet")
     -- hl.exec_cmd("rog-control-center")
     hl.exec_cmd("waybar")
-    hl.exec_cmd("qs")
+    startQuickshell()
 
     -- Cursor theme: HYPRCURSOR_THEME in env-variables.lua is not always picked
     -- up by a running compositor, so set the bundled Bibata hyprcursor
