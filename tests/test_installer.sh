@@ -310,7 +310,8 @@ QUICKSHELL_HASH="$(tar -C "$HOME/.local/share/dexflux/modules" -cf - quickshell 
 printf 'v1|quickshell|%s\n' "$QUICKSHELL_HASH" > "$HOME/.local/state/dexflux/installed/quickshell.tsv"
 
 BEFORE_DOCTOR="$(sha256sum "$CONFIG_ROOT/hypr/hyprland.lua" "$CONFIG_ROOT/rofi/config.rasi" "$CONFIG_ROOT/waybar/config.jsonc")"
-bash "$ROOT/install.sh" doctor --json > "$TEMP/doctor.json" || true
+bash -x "$ROOT/install.sh" doctor --json > "$TEMP/doctor.json" 2> "$TEMP/doctor.trace" || true
+tail -n 100 "$TEMP/doctor.trace" >&2
 AFTER_DOCTOR="$(sha256sum "$CONFIG_ROOT/hypr/hyprland.lua" "$CONFIG_ROOT/rofi/config.rasi" "$CONFIG_ROOT/waybar/config.jsonc")"
 [[ "$BEFORE_DOCTOR" == "$AFTER_DOCTOR" ]]
 python3 - "$TEMP/doctor.json" <<'PY'
@@ -344,7 +345,8 @@ PY
 rm "$CONFIG_ROOT/quickshell/dexflux"
 mkdir -p "$TEMP/other-quickshell"
 ln -s "$TEMP/other-quickshell" "$CONFIG_ROOT/quickshell/dexflux"
-bash "$ROOT/install.sh" doctor --json > "$TEMP/doctor.json" || true
+bash -x "$ROOT/install.sh" doctor --json > "$TEMP/doctor.json" 2> "$TEMP/doctor.trace" || true
+tail -n 100 "$TEMP/doctor.trace" >&2
 python3 - "$TEMP/doctor.json" "$CONFIG_ROOT/quickshell/dexflux" <<'PY'
 import json
 import sys
@@ -358,7 +360,8 @@ PY
 
 # Missing optional desktop configuration is a valid, reportable state too.
 mkdir -p "$TEMP/empty-config"
-XDG_CONFIG_HOME="$TEMP/empty-config" bash "$ROOT/install.sh" doctor --json > "$TEMP/doctor-empty.json" || true
+XDG_CONFIG_HOME="$TEMP/empty-config" bash -x "$ROOT/install.sh" doctor --json > "$TEMP/doctor-empty.json" 2> "$TEMP/doctor-empty.trace" || true
+tail -n 100 "$TEMP/doctor-empty.trace" >&2
 python3 - "$TEMP/doctor-empty.json" <<'PY'
 import json
 import sys
