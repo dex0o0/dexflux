@@ -8,6 +8,15 @@ local Home = os.getenv("HOME")
 local mainMod = "SUPER"
 local scriptsDir = Home .. "/.config/hypr/scripts"
 local UserConfigs = Home .. "/.config/hypr/UserConfigs"
+local dataHome = os.getenv("XDG_DATA_HOME") or (Home .. "/.local/share")
+local managedTouchpadScript = dataHome .. "/dexflux/modules/personal-scripts/scripts/TouchPad.sh"
+local touchpadScriptFile = io.open(managedTouchpadScript, "r")
+if touchpadScriptFile then
+    touchpadScriptFile:close()
+else
+    managedTouchpadScript = scriptsDir .. "/TouchPad.sh"
+end
+local touchpadScriptCommand = string.format("%q", managedTouchpadScript)
 
 -- Touchpad names are discovered at runtime by scripts/TouchPad.sh.
 -- No maintainer-specific device identifier is enabled in this config.
@@ -26,7 +35,7 @@ if os.execute("command -v asusctl >/dev/null 2>&1") then
 end
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(scriptsDir .. "/Brightness.sh --dec"), { repeating = true }) -- monitor brightness down
 hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd(scriptsDir .. "/Brightness.sh --inc"), { repeating = true }) -- monitor brightness up
-hl.bind("XF86TouchpadToggle", hl.dsp.exec_cmd(scriptsDir .. "/TouchPad.sh"), { description = "Toggle touchpad" })
+hl.bind("XF86TouchpadToggle", hl.dsp.exec_cmd(touchpadScriptCommand), { description = "Toggle touchpad" })
 
 -- Screenshot keybindings using F6 (no PrintSrc button)
 hl.bind(mainMod .. " + F6",        hl.dsp.exec_cmd(scriptsDir .. "/ScreenShot.sh --now"), { description = "Screenshot" })

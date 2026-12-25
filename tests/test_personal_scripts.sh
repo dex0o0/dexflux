@@ -66,7 +66,7 @@ compile(touchpad.read_text(), str(touchpad), "exec")
 
 for relative in ("scripts/brightness-control", "scripts/rofi-search"):
     binary = payload / relative
-    if binary.read_bytes()[:4] != b"\\x7fELF":
+    if binary.read_bytes()[:4] != bytes.fromhex("7f454c46"):
         raise SystemExit(f"expected an ELF executable: {relative}")
 
 for relative in ("UserScripts/SyncBlog.sh", "UserScripts/notes-ai"):

@@ -14,6 +14,21 @@ local mainMod = "SUPER"
 local scriptsDir = Home .. "/.config/hypr/scripts"
 local UserScripts = Home .. "/.config/hypr/UserScripts"
 local UserConfigs = Home .. "/.config/hypr/UserConfigs"
+local dataHome = os.getenv("XDG_DATA_HOME") or (Home .. "/.local/share")
+local managedScriptsDir = dataHome .. "/dexflux/modules/personal-scripts/scripts"
+
+local function managedOrLegacyScript(name)
+    local managedPath = managedScriptsDir .. "/" .. name
+    local file = io.open(managedPath, "r")
+    if file then
+        file:close()
+        return managedPath
+    end
+    return scriptsDir .. "/" .. name
+end
+
+local rofiSearch = string.format("%q", managedOrLegacyScript("rofi-search"))
+local brightnessControl = string.format("%q", managedOrLegacyScript("brightness-control"))
 
 -- common shortcuts
 -- hl.bind(mainMod .. " + " .. mainMod .. "_L", hl.dsp.exec_cmd("pkill rofi || rofi -show drun -modi drun,filebrowser,run,window"), { release = true }) -- Super Key to Launch rofi menu
@@ -36,7 +51,7 @@ hl.bind(
 	hl.dsp.exec_cmd("chromium --new-window --ozone-platform=wayland --app=https://open.spotify.com"),
 	{ description = "Spotify" }
 )
-hl.bind(mainMod .. " + S", hl.dsp.exec_cmd(scriptsDir .. "/rofi-search"), { description = "Rofi Search" })
+hl.bind(mainMod .. " + S", hl.dsp.exec_cmd(rofiSearch), { description = "Rofi Search" })
 hl.bind(mainMod .. " + X", hl.dsp.exec_cmd("vesktop"), { description = "Vesktop (Discord)" })
 hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("fdm"), { description = "Free Download Manager" })
 hl.bind(
@@ -81,7 +96,7 @@ hl.bind(
 	hl.dsp.exec_cmd(UserScripts .. "/SyncDotfiles.sh"),
 	{ description = "Sync dotfiles" }
 )
-hl.bind(mainMod .. " + SHIFT + B", hl.dsp.exec_cmd(scriptsDir .. "/brightness-control"), { description = "Brightness Control" })
+hl.bind(mainMod .. " + SHIFT + B", hl.dsp.exec_cmd(brightnessControl), { description = "Brightness Control" })
 hl.bind(
 	mainMod .. " + SHIFT + L",
 	hl.dsp.exec_cmd(scriptsDir .. "/ChangeLayout.sh"),
