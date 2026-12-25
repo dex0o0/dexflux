@@ -152,6 +152,11 @@ stored under `manual-only/` with mode `0644`. They are retained for reference
 but are not ordinary executable tools. Optional dependencies are documented
 in the module README and are not installed automatically.
 
+The compatibility collection also contains the supplied prebuilt
+`brightness-control` and `rofi-search` ELF helpers. They are copied as-is and
+are not rebuilt by this module. For reproducible builds from auditable Rust
+source, use the separate `hyprtools` module described above.
+
 Some imported files have their own upstream license terms. JaKooLit-derived
 files remain GPL-3.0, and the ArchWiki wallpaper-rotation example retains its
 CC BY-SA 4.0 attribution. These terms are documented in the module notices;
