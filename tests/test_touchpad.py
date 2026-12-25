@@ -1,6 +1,10 @@
 import importlib.util
 import pathlib
+import sys
 import unittest
+
+# Import the payload module without writing __pycache__ into the installer payload.
+sys.dont_write_bytecode = True
 
 SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "modules/personal-scripts/payload/scripts/TouchPad.py"
 SPEC = importlib.util.spec_from_file_location("dexflux_touchpad", SCRIPT)
